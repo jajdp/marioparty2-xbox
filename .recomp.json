@@ -50,5 +50,5 @@
     "60fps",
     "1080p"
   ],
-  "notes": "This is a port: the recompilation is Mario Party 2: Recompiled, by n64hub, in its version 0.2.4. This repository has what the Xbox needs, as a recipe to build it, with no executables. On Series X and Series S it runs at 60 FPS at 1080p, and it saves the game: the computer players went through a few turns on their own, with their minigames. Still to do: play a whole party with a controller and check the sound."
+  "notes": "This is a port: the recompilation is Mario Party 2: Recompiled, by n64hub, in its version 0.2.8. This repository has what the Xbox needs, as a recipe to build it, with no executables. On Series X and Series S it runs at 60 FPS at 1080p, and it saves the game: the computer players went through a few turns on their own, with their minigames. Still to do: play a whole party with a controller and check the sound."
 }

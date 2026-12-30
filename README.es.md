@@ -1,6 +1,6 @@
 # Mario Party 2 en Xbox — un port UWP
 
-Cómo coger [Mario Party 2: Recompiled](https://github.com/n64hub/mario-party-2-recomp) v0.2.4, que convierte el juego de la Nintendo 64 en un
+Cómo coger [Mario Party 2: Recompiled](https://github.com/n64hub/mario-party-2-recomp) v0.2.8, que convierte el juego de la Nintendo 64 en un
 programa para PC, y ejecutarlo **en una Xbox Series X o Series S en modo desarrollador**.
 
 *(English: [README.md](README.md))*
@@ -60,12 +60,11 @@ Esto es lo que costó tiempo. La receta ya se ocupa de todo:
 
 ## La versión del juego
 
-Es la **v0.2.4**, del 2026-11-01, la que se ha probado en las consolas. Sus autores publican versiones nuevas muy a menudo —el 2026-12-30 iban por la
-v0.2.129—, y esta receta no las sigue: los cambios de `patches/` están escritos sobre la v0.2.4. [Lo que han arreglado desde
-entonces](https://github.com/n64hub/mario-party-2-recomp/releases) no está aquí. Algo se nota: con el movimiento suave que trae de fábrica, una parte
-de un personaje puede parpadear un instante; al cambiar de turno, la cortina se cierra sobre las casillas y los personajes, pero no sobre el mapa; en
-los minijuegos que no llenan la pantalla, los nombres y los puntos se estiran sobre el negro de los lados; y en *Shell Shocked*, la primera de las
-cuatro vistas tiene un bloque negro a la izquierda.
+Es la **v0.2.8**, del 2026-11-03, la que se ha probado en las consolas. Sus autores publican versiones nuevas muy a menudo —el 2026-12-30 iban por la
+v0.2.131—, y esta receta no las sigue: los cambios de `patches/` se probaron con la v0.2.8. [Lo que han hecho desde
+entonces](https://github.com/n64hub/mario-party-2-recomp/releases) no está aquí: sobre todo, jugar en línea con otros ordenadores, todavía
+experimental, y arreglos de cómo se ven los minijuegos en pantalla ancha. Uno de los fallos se nota desde el principio: en *Shell Shocked*, la primera
+de las cuatro vistas tiene un bloque negro a la izquierda.
 
 ## Créditos y licencia
 

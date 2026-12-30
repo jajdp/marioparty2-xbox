@@ -51,7 +51,7 @@ compiled for the N64's processor, turned into C like the rest of the ROM, and **
 linker swaps them because they go first. Here everything is a library, and from a library the linker only takes what it is missing: a function could
 stay in its old version, with nothing to say so.
 
-So that library goes first and whole (`/wholearchive`), and at the end `construir.py` looks in the linker's map to see that all 42 are in their new
+So that library goes first and whole (`/wholearchive`), and at the end `construir.py` looks in the linker's map to see that all 44 are in their new
 version. If one is missing, it stops.
 
 ## The shaders
@@ -74,8 +74,8 @@ pixel, so that the flat drawings of the N64 fall where they should. The console 
 the triangles over the screen it only looks as far as its usual pattern goes, which is 4/16. If the second point was all that a triangle covered of a
 piece of the screen, that point was left unpainted: specks and dashes at the seams, and in the opening a thin line across the sign.
 
-The two points are now at 0/16 and 4/16, the same distance apart. Measured on an Xbox Series X, in the game's opening, with photos of the same
-instants before and after:
+The two points are now at 0/16 and 4/16, the same distance apart. Measured on an Xbox Series X, in the opening of the game's v0.2.4, with photos of the
+same instants before and after:
 
 | **MS Anti-Aliasing**, in **Settings** → **Graphics** | Loose dots in each photo, before → now | Photos with the line, before → now |
 |---|---|---|
@@ -83,17 +83,18 @@ instants before and after:
 | **4X** | 206 → 78 (100 pairs) | none |
 | None | 85, against 79 with 2X as it is now (98 pairs) | none |
 
-With no antialiasing there are as many as now: what is left belongs to the drawing. With **4X** the last point was only 1/16 too far, and it is fixed
-in the same way. One line of the drawing is not counted, the dark edge above the stage.
+With no antialiasing there are as many as now: what is left belongs to the drawing. In v0.2.8 it is the same: 85, against 77 with 2X (84 pairs, on an
+Xbox Series S). With **4X** the last point was only 1/16 too far, and it is fixed in the same way. One line of the drawing is not counted, the dark
+edge above the stage.
 
 ## How it runs
 
 Measured on 2026-12-30 at 1920×1080, with the 2X antialiasing it comes with:
 
-| | Series X, opening | Series X, a party | Series S, opening | Series S, a party |
+| | Series X, opening, with v0.2.4 | Series X, a party, with v0.2.4 | Series S, opening | Series S, a party |
 |---|---|---|---|---|
-| Frames per second, every ten seconds | 33.6 in the first ten, while it gets its shaders ready; after that, 58.5 to 60.0 | 58.1 to 60.0 | 32.3 in the first ten, while it gets its shaders ready; after that, 57.9 to 60.0 | 57.9 to 60.0 |
-| The frame that took the longest | 530 ms when starting; after 20 seconds, 34 ms | 165 ms | 500 ms when starting; after 20 seconds, 34 ms | 163 ms |
+| Frames per second, every ten seconds | 33.6 in the first ten, while it gets its shaders ready; after that, 58.5 to 60.0 | 58.1 to 60.0 | 34.2 in the first ten, while it gets its shaders ready; after that, 57.8 to 60.0 | 58.4 to 60.0 |
+| The frame that took the longest | 530 ms when starting; after 20 seconds, 34 ms | 165 ms | 274 ms when starting; after 20 seconds, 44 ms | 171 ms |
 | Memory, at most, of the 5 GB the console gives | 1.5 GB | 1.7 GB | 1.5 GB | 1.7 GB |
 
 In the parties the four players were the machine, on *Western Land*, minigames included: more than five minutes in a row on each console.
@@ -106,7 +107,7 @@ In `LocalState`, which the portal's **File explorer** shows:
 |---|---|
 | `marioparty2.n64.us.1.0.z64` | Your ROM |
 | `saves\` | Your saved games |
-| `general.json`, `graphics.json`, `sound.json` | The settings |
+| `general.json`, `graphics.json`, `sound.json` and `controls.json` | The settings |
 | `mods\`, `mod_config\` and `mods.json` | The mods, if you add any |
 | `arranque.txt` | The start, step by step, and the crashes, with the place in the code |
 | `ritmo.txt` | Every 10 seconds, how many frames per second it was running at, how long the longest one took and how much memory it used |
@@ -125,21 +126,22 @@ Three text files in `LocalState`. Without them, everything is the way it should 
 
 ## How it was checked
 
-**The recipe.** The guide was followed from an empty folder, with the PowerShell that comes with Windows: it took 15 minutes and 6 seconds, of which
+**The recipe.** The guide was followed from an empty folder, with the PowerShell that comes with Windows: it took 15 minutes and 32 seconds, of which
 just under twelve went on the downloads and the patches. The only step not taken was the certificate's: it was signed with one we already had. The
 package that came out is the one that was tested.
 
-**The package**, on an Xbox Series X and on an Xbox Series S:
+**The package**, on an Xbox Series S. On an Xbox Series X all this was tried that same day with the package of version 1.1.0, which has v0.2.4; with
+v0.2.8, an earlier package made with these same scripts went through several turns there:
 
 | Test | Detail |
 |---|---|
 | Installing it | On a console without the game: until it is opened once there is no folder for the ROM, and uploading it fails; opened once, it says **Load ROM**; with the ROM in its place and opened again, **Start Game** |
 | With the seed first | It went in, and the package on top of it |
-| On top of another version | The ROM, the settings and the saved game stayed |
-| A party | The four players set to **COM**, from turn 5 to turn 7 on the Series X and to turn 8 on the Series S, with their minigames. `errores.txt` was left empty |
-| Saving | Saved after every turn, the file changed each time one ended. Closed halfway through a turn and opened again, it offered that turn and went on from its start: turn 7 on the Series X and turn 8 on the Series S |
+| On top of another version | The package of version 1.1.0, with v0.2.4, and this one on top: the ROM, the settings and the saved game stayed |
+| A party | The four players set to **COM**, more than six minutes in a row, with their minigames. `errores.txt` was left empty |
+| Saving | Saved after every turn, the file changed when each one ended. Closed halfway through turn 6 and opened again, it offered turn 6 and went on from its start |
 | Leaving with the Xbox button | Back after ten minutes, it went on where it was. When another game was opened, the console closed it |
-| The first page and the settings | **Exit** closes the game, and **Controls** and **Graphics** have what the guide says of them |
+| The first page and the settings | **Exit** closes the game, **Controls** now has the keyboard's keys too, and **Graphics** what the guide says of it |
 | Removing it | Only this game went from the console's list |
 
 The game was driven with keys sent from a PC, through the portal.

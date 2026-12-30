@@ -5,6 +5,29 @@ All notable changes to this repository. Dates are `YYYY-MM-DD`.
 This file is not translated: it is a historical record that grows with each version, and
 translating it would mean two histories that drift apart.
 
+## [1.2.0] — 2026-12-30
+
+**The game goes from v0.2.4 to v0.2.8.** The guide was followed again from an empty folder, and the package that came out was tested again on an Xbox
+Series S,
+before this version went out.
+
+### Changed
+
+- **A part of a character no longer flickers for an instant** with the smooth motion the game comes with; when the turn changes the curtain closes over
+  the map too, and not only over the spaces and the characters; and in the minigames that do not fill the screen, the names and the scores stay inside the
+  picture.
+- **The keyboard's keys are in Controls**, next to the controller's. They could not be changed before.
+
+### Fixed
+
+- `docs/HOW-IT-WORKS.md` did not name `controls.json` among the files the game leaves on the console.
+
+### Still the same
+
+- The antialiasing's fix, the four scripts and the patches: they went into the new version without a change.
+- In *Shell Shocked*, the first of the four views has a black block on its left. Its authors fixed it in later versions, v0.2.19 and v0.2.27.
+- Nobody has played it with a controller yet.
+
 ## [1.1.0] — 2026-12-30
 
 **The recipe, made again: the one before could not be followed.** It asked for a `uwp/` project that this repository described but did not carry. Now

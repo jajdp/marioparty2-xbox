@@ -8,16 +8,15 @@
 
 | | Version |
 |---|---|
-| [Mario Party 2: Recompiled](https://github.com/n64hub/mario-party-2-recomp), the game | v0.2.4, commit `e73064b3`. GPL-3.0 |
-| Its libraries, at the commits the game itself names | [RT64](https://github.com/rt64/rt64) `5473732a`, which brings [plume](https://github.com/renderbag/plume) `d890ac89` · [N64ModernRuntime](https://github.com/N64Recomp/N64ModernRuntime) `cdf5abbd`, which brings [N64Recomp](https://github.com/N64Recomp/N64Recomp) `81213c18` · [RecompFrontend](https://github.com/N64Recomp/RecompFrontend) `b2c5c18d` · [mario-party-engine](https://github.com/n64hub/mario-party-engine) `d86a6924` |
-| The changes those libraries need for the game, which it puts on them itself | [N64Recomp-browser](https://github.com/n64hub/N64Recomp-browser) `889b6273`. They are for its version for the browser, and the one for the PC has them too |
+| [Mario Party 2: Recompiled](https://github.com/n64hub/mario-party-2-recomp), the game | v0.2.8, commit `dc953dad`. GPL-3.0 |
+| Its libraries, at the commits the game itself names | [RT64](https://github.com/rt64/rt64) `5473732a`, which brings [plume](https://github.com/renderbag/plume) `d890ac89` · [N64ModernRuntime](https://github.com/N64Recomp/N64ModernRuntime) `cdf5abbd`, which brings [N64Recomp](https://github.com/N64Recomp/N64Recomp) `81213c18` · [RecompFrontend](https://github.com/N64Recomp/RecompFrontend) `b2c5c18d` · [mario-party-engine](https://github.com/n64hub/mario-party-engine) `6c0b02d6` |
+| The changes those libraries need for the game, which it puts on them itself | [N64Recomp-browser](https://github.com/n64hub/N64Recomp-browser) `7e5d2243`. They are for its version for the browser, and the one for the PC has them too |
 | The decompilation of the game, for the names of its functions | [marioparty2](https://github.com/mariopartyrd/marioparty2) `020a95ae` |
 | SDL2 2.28.5, dxcompiler, FreeType and libuwp, already built for the console | From [worleydl/uwp-dep](https://github.com/worleydl/uwp-dep), branch `rt64`, commit `ac41fe92`. Each with its license, in its `lic` folder; `dxil.dll` is Microsoft's, on Microsoft's terms |
 | [Zig](https://ziglang.org), for the clang inside it. It does not go in the package | 0.14.1, with clang 19.1.7. SHA-256 `554f5378228923ffd558eac35e21af020c73789d87afeabf4bfd16f2e6feed2c` |
 
-**With another version of the game**, what may not fit is `patches/`. In v0.2.8 they do fit, changing only `$commit` in `tools/preparar.ps1`: that
-package was made here too, and ran on an Xbox Series X on 2026-12-30. Nobody has tried any later one here. Its authors publish new ones very often,
-and this recipe stays on v0.2.4.
+**With another version of the game**, what may not fit is `patches/`. The ones here also go into v0.2.4, which is what this recipe used until its
+version 1.1.0. Nobody has tried any later one here. Its authors publish new ones very often, and this recipe stays on v0.2.8.
 
 ## What you bring
 

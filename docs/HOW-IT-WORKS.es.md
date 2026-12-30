@@ -51,7 +51,7 @@ para el procesador de la N64, se pasan a C como el resto de la ROM y **se llaman
 enlazador porque van delante. Aquí todo son bibliotecas, y de una biblioteca el enlazador solo toma lo que le falta: una función podría quedarse en
 su versión vieja sin que nada lo dijera.
 
-Por eso esa biblioteca va la primera y entera (`/wholearchive`), y al acabar `construir.py` mira en el mapa del enlazador que las 42 estén en su
+Por eso esa biblioteca va la primera y entera (`/wholearchive`), y al acabar `construir.py` mira en el mapa del enlazador que las 44 estén en su
 versión nueva. Si falta una, se para.
 
 ## Los sombreadores
@@ -73,8 +73,8 @@ píxel, para que los dibujos planos de la N64 caigan en su sitio. La consola ace
 triángulos por la pantalla solo mira hasta donde llega su patrón de siempre, que son 4/16. Si de un trozo de la pantalla un triángulo solo tapaba el
 segundo punto, ese punto se quedaba sin pintar: motas y rayitas en las juntas, y en la apertura una línea fina que cruzaba el cartel.
 
-Los dos puntos van ahora a 0/16 y a 4/16, con la misma distancia entre ellos. Medido en una Xbox Series X, en la apertura del juego, con fotos de los
-mismos instantes antes y después:
+Los dos puntos van ahora a 0/16 y a 4/16, con la misma distancia entre ellos. Medido en una Xbox Series X, en la apertura de la v0.2.4 del juego, con
+fotos de los mismos instantes antes y después:
 
 | **MS Anti-Aliasing**, en **Settings** → **Graphics** | Puntitos sueltos en cada foto, antes → ahora | Fotos con la línea, antes → ahora |
 |---|---|---|
@@ -82,17 +82,18 @@ mismos instantes antes y después:
 | **4X** | 206 → 78 (100 parejas) | ninguna |
 | Ninguno | 85, frente a 79 con el 2X de ahora (98 parejas) | ninguna |
 
-Sin suavizado hay tantos como ahora: los que quedan son del dibujo. Con **4X** el último punto solo se salía por 1/16, y está corregido igual. No se
-cuenta una línea que es del dibujo, el borde oscuro de encima del escenario.
+Sin suavizado hay tantos como ahora: los que quedan son del dibujo. En la v0.2.8 pasa igual: 85, contra 77 con 2X (84 parejas, en una Xbox Series S).
+Con **4X** el último punto solo se salía por 1/16, y está corregido igual. No se cuenta una línea que es del dibujo, el borde oscuro de encima del
+escenario.
 
 ## Cómo corre
 
 Medido el 2026-12-30 a 1920×1080, con el suavizado 2X que trae de fábrica:
 
-| | Series X, apertura | Series X, una partida | Series S, apertura | Series S, una partida |
+| | Series X, apertura, con la v0.2.4 | Series X, una partida, con la v0.2.4 | Series S, apertura | Series S, una partida |
 |---|---|---|---|---|
-| Imágenes por segundo, cada diez segundos | 33,6 en los diez primeros, mientras prepara los sombreadores; después, de 58,5 a 60,0 | de 58,1 a 60,0 | 32,3 en los diez primeros, mientras prepara los sombreadores; después, de 57,9 a 60,0 | de 57,9 a 60,0 |
-| La imagen que más tardó | 530 ms al arrancar; pasados 20 segundos, 34 ms | 165 ms | 500 ms al arrancar; pasados 20 segundos, 34 ms | 163 ms |
+| Imágenes por segundo, cada diez segundos | 33,6 en los diez primeros, mientras prepara los sombreadores; después, de 58,5 a 60,0 | de 58,1 a 60,0 | 34,2 en los diez primeros, mientras prepara los sombreadores; después, de 57,8 a 60,0 | de 58,4 a 60,0 |
+| La imagen que más tardó | 530 ms al arrancar; pasados 20 segundos, 34 ms | 165 ms | 274 ms al arrancar; pasados 20 segundos, 44 ms | 171 ms |
 | Memoria, como mucho, de los 5 GB que da la consola | 1,5 GB | 1,7 GB | 1,5 GB | 1,7 GB |
 
 En las partidas jugaba la máquina con los cuatro personajes, en *Western Land*, minijuegos incluidos: más de cinco minutos seguidos en cada consola.
@@ -105,7 +106,7 @@ En `LocalState`, que enseña el **File explorer** del portal:
 |---|---|
 | `marioparty2.n64.us.1.0.z64` | Tu ROM |
 | `saves\` | Tus partidas |
-| `general.json`, `graphics.json`, `sound.json` | Los ajustes |
+| `general.json`, `graphics.json`, `sound.json` y `controls.json` | Los ajustes |
 | `mods\`, `mod_config\` y `mods.json` | Los mods, si pones alguno |
 | `arranque.txt` | El arranque, paso a paso, y los cierres, con el sitio del código |
 | `ritmo.txt` | Cada 10 segundos, a cuántas imágenes por segundo iba, cuánto tardó la más larga y cuánta memoria usaba |
@@ -124,21 +125,22 @@ Tres archivos de texto en `LocalState`. Sin ellos, todo está como debe:
 
 ## Cómo se verificó
 
-**La receta.** Se siguió la guía desde una carpeta vacía, con la PowerShell que trae Windows: tardó 15 minutos y 6 segundos, de los que algo menos de
+**La receta.** Se siguió la guía desde una carpeta vacía, con la PowerShell que trae Windows: tardó 15 minutos y 32 segundos, de los que algo menos de
 doce se fueron en las descargas y los parches. El único paso que no se dio es el del certificado: se firmó con uno que ya había. El paquete que salió
 es el que se probó.
 
-**El paquete**, en una Xbox Series X y en una Xbox Series S:
+**El paquete**, en una Xbox Series S. En una Xbox Series X todo esto se probó ese mismo día con el paquete de la versión 1.1.0, que lleva la v0.2.4;
+con la v0.2.8, un paquete anterior, hecho con estos mismos guiones, jugó allí varios turnos:
 
 | Prueba | Detalle |
 |---|---|
 | Instalarlo | En una consola sin el juego: hasta que no se abre una vez no hay carpeta para la ROM, y subirla falla; abierto una vez, dice **Load ROM**; con la ROM en su sitio y abierto de nuevo, **Start Game** |
 | Con la semilla antes | Entró, y el paquete encima de ella |
-| Encima de otra versión | La ROM, los ajustes y la partida se quedaron |
-| Una partida | Los cuatro personajes en **COM**, del turno 5 al 7 en la Series X y al 8 en la Series S, con sus minijuegos. `errores.txt` quedó vacío |
-| Guardar | Guardando en cada turno, el archivo cambió cada vez que acabó uno. Cerrado a mitad de un turno y abierto de nuevo, ofreció ese turno y siguió desde su principio: el 7 en la Series X y el 8 en la Series S |
+| Encima de otra versión | El paquete de la versión 1.1.0, con la v0.2.4, y este encima: la ROM, los ajustes y la partida se quedaron |
+| Una partida | Los cuatro personajes en **COM**, más de seis minutos seguidos, con sus minijuegos. `errores.txt` quedó vacío |
+| Guardar | Guardando en cada turno, el archivo cambió al acabar cada uno. Cerrado a mitad del turno 6 y abierto de nuevo, ofreció el turno 6 y siguió desde su principio |
 | Salir con el botón Xbox | Al volver a los diez minutos, siguió donde estaba. Al abrir otro juego, la consola lo cerró |
-| La primera página y los ajustes | **Exit** cierra el juego, y en **Controls** y **Graphics** está lo que la guía dice de ellos |
+| La primera página y los ajustes | **Exit** cierra el juego, **Controls** trae ahora también las teclas del teclado, y **Graphics** lo que la guía dice de ella |
 | Quitarlo | De la lista de la consola solo se fue este juego |
 
 El juego se manejó con teclas mandadas desde un PC, por el portal.
