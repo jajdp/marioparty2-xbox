@@ -1,0 +1,47 @@
+N64ModernRuntime, which does what the console's own system did, for the Xbox Series. It follows Daniel Worley's fork,
+N64ModernRuntime-dev (worleydl on GitHub).
+
+- librecomp/include/librecomp/addresses.hpp: 512 MB of addresses are set aside for the game's memory instead of 4 GB.
+- librecomp/src/recomp.cpp: the app's events are seen to while the game waits, or the system takes it for hung.
+
+diff --git a/librecomp/include/librecomp/addresses.hpp b/librecomp/include/librecomp/addresses.hpp
+index f5b4170..f899324 100644
+--- a/librecomp/include/librecomp/addresses.hpp
++++ b/librecomp/include/librecomp/addresses.hpp
+@@ -13,6 +13,9 @@ namespace recomp {
+     // A 32-bit address space can't reserve 4 GiB, and WebAssembly memory has no page protection to catch stray
+     // accesses with anyway.
+     constexpr size_t allocation_size = mem_size;
++#elif defined(_UWP)
++    // DLW: Trimmed to 512MB, 4k 4x MSAA is memory hungry
++    constexpr size_t allocation_size = 512ULL * 1024ULL * 1024ULL;
+ #else
+     constexpr size_t allocation_size = 4096ULL * 1024ULL * 1024ULL;
+ #endif
+diff --git a/librecomp/src/recomp.cpp b/librecomp/src/recomp.cpp
+index a4e775f..9f3dccd 100644
+--- a/librecomp/src/recomp.cpp
++++ b/librecomp/src/recomp.cpp
+@@ -526,6 +526,12 @@ extern "C" void do_break(uint32_t vram) {
+ }
+ 
+ std::string current_game_mode_id;
++
++#ifdef _UWP
++// libuwp: the CoreWindow's events, which this loop pumps.
++extern "C" __declspec(dllimport) void uwp_ProcessEvents();
++#endif
++
+ std::optional<std::u8string> current_game = std::nullopt;
+ std::atomic<GameStatus> game_status = GameStatus::None;
+ 
+@@ -1056,6 +1062,9 @@ void recomp::start(const recomp::Configuration& cfg) {
+ 
+     while (!exited) {
+         ultramodern::sleep_milliseconds(1);
++#ifdef _UWP
++        uwp_ProcessEvents();
++#endif
+         if (gfx_callbacks.update_gfx != nullptr) {
+             gfx_callbacks.update_gfx(gfx_data);
+         }

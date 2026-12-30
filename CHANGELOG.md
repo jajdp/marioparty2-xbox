@@ -5,6 +5,44 @@ All notable changes to this repository. Dates are `YYYY-MM-DD`.
 This file is not translated: it is a historical record that grows with each version, and
 translating it would mean two histories that drift apart.
 
+## [1.1.0] — 2026-12-30
+
+**The recipe, made again: the one before could not be followed.** It asked for a `uwp/` project that this repository described but did not carry. Now
+everything is either here or is fetched at a fixed commit, and the guide was followed from an empty folder to the package, and the package on the
+console, before this version went out.
+
+### Fixed
+
+- **Specks, dashes and a thin line across the opening's sign, with the antialiasing on**, which is how the game comes. On the console the renderer was
+  asking for a point of each pixel that the hardware does not look at. In the opening, the loose dots in each photo go from 605 to 78, about as many
+  as with no antialiasing, and the line, which was in 36 of 101 photos, is gone (`docs/HOW-IT-WORKS.md`, "The antialiasing").
+- **The game's own patches for its libraries now go in.** The recipe used to mark them as applied without applying them.
+
+### Changed
+
+- **Four scripts, one after another:** `preparar.ps1`, `roms.ps1`, `compilar.ps1` and `empaquetar.ps1`. They leave a log of every step and stop at the
+  first one that fails, saying which.
+- **MSYS2 and LLVM 19 are no longer needed.** The part that goes in the N64's own code is compiled with the clang inside Zig, which the first script
+  fetches.
+- The changes to the game and its libraries are five patches in `patches/`, with what each one does written at the top. The tools that used to make
+  them on the fly are gone: `parche_uwp_build.py`, `parche_data_path.py`, `resolver_conflictos.py` and `sellar.cmake`.
+- The console's side of the program is here too: `src/main.cpp` and `package/Package.appxmanifest`.
+- All the documentation is written again, in both languages, with two new pages: `docs/DEPENDENCIES.md` and `docs/ASSETS.md`.
+- `LICENSE` says what it covers now that `patches/` carries lines of other people's work, and has the MIT notices of RT64 and plume. It said that none
+  of Daniel Worley's changes were here.
+
+### Added
+
+- **Tried on an Xbox Series S**, for the first time: it runs as it does on the Series X (`docs/HOW-IT-WORKS.md`, "How it runs").
+- The package comes out with your certificate and with pictures of its own, drawn by the recipe; `docs/ASSETS.md` says how to put yours.
+- A seed package, for when the console says there is no room (`docs/INSTALL.md`).
+- The game leaves on the console what it did when it started, how many frames per second it ran at and any crash, in files the portal shows.
+
+### Still the same
+
+- The game is v0.2.4. Its authors have gone on since then; this recipe stays with the version it was made with.
+- Nobody has played it with a controller yet.
+
 ## [1.0.4] — 2026-11-03
 
 ### Changed
@@ -74,7 +112,7 @@ main.obj : error LNK2019: unresolved external symbol recompui_uwp_data_path
 
 ## [1.0.0] — 2026-11-02
 
-First release. The recipe for taking **Mario Party: Recompiled** to an Xbox Series X in
+First release. The recipe for taking **Mario Party 2: Recompiled** to an Xbox Series X in
 Developer Mode, as it was actually done on 2026-10-31.
 
 ### Added

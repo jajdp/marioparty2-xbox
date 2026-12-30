@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nothing to edit here. tools/empaquetar.ps1 fills in Publisher with the subject of YOUR signing certificate (Windows
+     wants the two to be identical), Version with its -Version, and the colour around the loading screen. -->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:mp="http://schemas.microsoft.com/appx/2014/phone/manifest"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap mp rescap">
+
+  <!-- Name is how the console knows it is the same game: its saves and its settings hang from it. -->
+  <Identity Name="MarioParty2Recompiled" Publisher="CN=FILLED-IN-WHEN-PACKAGING" Version="1.0.0.0" ProcessorArchitecture="x64" />
+
+  <mp:PhoneIdentity PhoneProductId="00000000-0000-0000-0000-000000000000" PhonePublisherId="00000000-0000-0000-0000-000000000000" />
+
+  <Properties>
+    <DisplayName>Mario Party 2</DisplayName>
+    <PublisherDisplayName>marioparty2-xbox</PublisherDisplayName>
+    <Logo>Mosaicos\StoreLogo.png</Logo>
+  </Properties>
+
+  <!-- The C++ libraries go here, as a dependency. With their DLLs inside the package it installs, and then does not open:
+       0x8027025B. -->
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Universal" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
+    <PackageDependency Name="Microsoft.VCLibs.140.00" MinVersion="14.0.0.0" Publisher="CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="en-us" />
+  </Resources>
+
+  <Applications>
+    <Application Id="App" Executable="MarioParty2.exe" EntryPoint="MarioParty2.App">
+      <uap:VisualElements
+        DisplayName="Mario Party 2"
+        Description="Mario Party 2 (N64, USA), recompiled by its fans, for an Xbox in Developer Mode"
+        BackgroundColor="#5C2860"
+        Square150x150Logo="Mosaicos\Square150x150Logo.png"
+        Square44x44Logo="Mosaicos\Square44x44Logo.png">
+        <uap:DefaultTile Wide310x150Logo="Mosaicos\Wide310x150Logo.png" Square310x310Logo="Mosaicos\Square310x310Logo.png" Square71x71Logo="Mosaicos\Square71x71Logo.png" />
+        <uap:SplashScreen Image="Mosaicos\SplashScreen.png" BackgroundColor="#5C2860" />
+      </uap:VisualElements>
+    </Application>
+  </Applications>
+
+  <!-- expandedResources gives the game the memory and the GPU of a game, and not those of any other app.
+       broadFileSystemAccess and removableStorage are for the ROM picker: from a USB drive, for one. -->
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+    <rescap:Capability Name="broadFileSystemAccess" />
+    <rescap:Capability Name="expandedResources" />
+    <uap:Capability Name="removableStorage" />
+    <Capability Name="codeGeneration" />
+  </Capabilities>
+</Package>

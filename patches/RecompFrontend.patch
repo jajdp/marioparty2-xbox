@@ -1,0 +1,231 @@
+RecompFrontend, the menus, for the Xbox Series. It follows Daniel Worley's fork, RecompFrontend-dev (worleydl on GitHub).
+
+- recompui/src/util/file.cpp: files are chosen with the console's own picker, and what the game keeps goes to LocalState, which the
+  Device Portal shows.
+- recompui/src/composites/ui_mod_menu.cpp: no button to open a folder in the Explorer.
+- recompui/src/base/ui_state.cpp: (ours) the frames per second, with R3, and counted for the app package's main.cpp to write them
+  down.
+
+diff --git a/recompui/src/base/ui_state.cpp b/recompui/src/base/ui_state.cpp
+index b71a2fa..cf788d8 100644
+--- a/recompui/src/base/ui_state.cpp
++++ b/recompui/src/base/ui_state.cpp
+@@ -5,6 +5,12 @@
+ #include <SDL2/SDL_video.h>
+ #endif
+ #include <chrono>
++#ifdef _UWP
++#include <algorithm>
++#include <atomic>
++#include <cstdio>
++#include <filesystem>
++#endif
+ 
+ #include "rt64_render_hooks.h"
+ 
+@@ -646,7 +652,101 @@ void recompui::activate_mouse() {
+     ui_state->update_focus(true, false);
+ }
+ 
++#ifdef _UWP
++// How many pictures a second the Xbox shows: counted as they are presented, not as the game makes them, which is always 30, with
++// RT64 drawing the ones between. The number at the top right comes and goes with R3 (the right stick pressed, which is also C-up),
++// or F3 on a keyboard, and is there from the start if the data folder holds a fps.txt. It is drawn with rectangles cleared to a
++// color, so that it needs no shader and no font.
++// The app package's main.cpp reads these two: the pictures shown, and the longest there was between two of them, in microseconds.
++std::atomic<uint32_t> recompui_frames_shown = 0, recompui_frame_gap = 0;
++
++static bool frame_rate_visible = false;
++static int frame_rate = 0;
++
++static bool is_frame_rate_button_pressed() {
++    for (int i = 0; i < SDL_NumJoysticks(); i++) {
++        // Only the controllers RecompFrontend has already opened.
++        SDL_GameController* controller = SDL_IsGameController(i) ? SDL_GameControllerFromInstanceID(SDL_JoystickGetDeviceInstanceID(i)) : nullptr;
++        if (controller != nullptr && SDL_GameControllerGetButton(controller, SDL_CONTROLLER_BUTTON_RIGHTSTICK)) {
++            return true;
++        }
++    }
++    const Uint8* keys = SDL_GetKeyboardState(nullptr);
++    return keys != nullptr && keys[SDL_SCANCODE_F3];
++}
++
++static void count_frame() {
++    using clock = std::chrono::steady_clock;
++    static clock::time_point last = clock::now(), since = last;
++    static uint32_t frames = 0;
++    static bool first = true, was_pressed = false;
++    if (first) {
++        first = false;
++        std::error_code ec;
++        frame_rate_visible = std::filesystem::exists(recompui::file::get_app_folder_path() / "fps.txt", ec);
++    }
++
++    const clock::time_point now = clock::now();
++    const uint32_t gap = (uint32_t)std::chrono::duration_cast<std::chrono::microseconds>(now - last).count();
++    last = now;
++    recompui_frames_shown++;
++    if (gap > recompui_frame_gap) {
++        recompui_frame_gap = gap;
++    }
++
++    frames++;
++    const long long ms = std::chrono::duration_cast<std::chrono::milliseconds>(now - since).count();
++    if (ms >= 500) {
++        frame_rate = (int)((frames * 1000LL + ms / 2) / ms);
++        frames = 0;
++        since = now;
++    }
++
++    const bool pressed = is_frame_rate_button_pressed();
++    if (pressed && !was_pressed) {
++        frame_rate_visible = !frame_rate_visible;
++    }
++    was_pressed = pressed;
++}
++
++static void draw_frame_rate(plume::RenderCommandList* command_list, plume::RenderFramebuffer* framebuffer) {
++    const int width = (int)framebuffer->getWidth(), height = (int)framebuffer->getHeight();
++    if (!frame_rate_visible || width <= 0 || height <= 0) {
++        return;
++    }
++    // Clearing acts on the current framebuffer, and with no menu open there is none.
++    command_list->setFramebuffer(framebuffer);
++    auto fill = [&](int left, int top, int right, int bottom, const plume::RenderColor& color) {
++        const plume::RenderRect rect(left, top, right, bottom);
++        command_list->clearColor(0, color, &rect, 1);
++    };
++
++    char text[8];
++    const int length = snprintf(text, sizeof(text), "%d", std::clamp(frame_rate, 0, 999));
++    const int digit_height = std::max(height / 22, 10), digit_width = digit_height / 2, stroke = std::max(digit_height / 8, 2);
++    const int step = digit_width + stroke * 2, margin = height / 36, left = width - margin - length * step, top = margin;
++    const plume::RenderColor green(0.20f, 1.0f, 0.35f, 1.0f);
++    fill(left - stroke * 2, top - stroke * 2, width - margin + stroke * 2, top + digit_height + stroke * 2, plume::RenderColor(0.0f, 0.0f, 0.0f, 0.55f));
++    for (int i = 0; i < length; i++) {
++        // Seven segments, clockwise from the top one, and the middle one last.
++        static const unsigned char digits[10] = { 0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F };
++        const unsigned char on = digits[text[i] - '0'];
++        const int x = left + i * step, right = x + digit_width, middle = top + digit_height / 2, bottom = top + digit_height, half = stroke / 2;
++        if (on & 0x01) fill(x + stroke, top, right - stroke, top + stroke, green);
++        if (on & 0x02) fill(right - stroke, top + stroke, right, middle - half, green);
++        if (on & 0x04) fill(right - stroke, middle + half, right, bottom - stroke, green);
++        if (on & 0x08) fill(x + stroke, bottom - stroke, right - stroke, bottom, green);
++        if (on & 0x10) fill(x, middle + half, x + stroke, bottom - stroke, green);
++        if (on & 0x20) fill(x, top + stroke, x + stroke, middle - half, green);
++        if (on & 0x40) fill(x + stroke, middle - half, right - stroke, middle + half, green);
++    }
++}
++#endif
++
+ void draw_hook(plume::RenderCommandList* command_list, plume::RenderFramebuffer* swap_chain_framebuffer) {
++#ifdef _UWP
++    count_frame();
++#endif
+ 
+     apply_background_input_mode();
+ 
+@@ -887,6 +987,9 @@ void draw_hook(plume::RenderCommandList* command_list, plume::RenderFramebuffer*
+         ui_state->context->Render();
+         ui_state->render_interface.end(command_list, swap_chain_framebuffer);
+     }
++#ifdef _UWP
++    draw_frame_rate(command_list, swap_chain_framebuffer);
++#endif
+ }
+ 
+ void deinit_hook() {
+diff --git a/recompui/src/composites/ui_mod_menu.cpp b/recompui/src/composites/ui_mod_menu.cpp
+index 4683572..1600575 100644
+--- a/recompui/src/composites/ui_mod_menu.cpp
++++ b/recompui/src/composites/ui_mod_menu.cpp
+@@ -732,8 +732,10 @@ ModMenu::ModMenu(ResourceId rid, Element *parent) : Element(rid, parent) {
+             refresh_button = context.create_element<IconButton>(footer_container, "icons/Reset.svg", recompui::ButtonStyle::Secondary, recompui::IconButtonSize::XLarge);
+             refresh_button->add_pressed_callback([this](){ refresh_mods(true); });
+ 
++#ifndef _UWP
+             mods_folder_button = context.create_element<Button>(footer_container, "Open Mods Folder", recompui::ButtonStyle::Tertiary);
+             mods_folder_button->add_pressed_callback([this](){ open_mods_folder(); });
++#endif
+         } // footer_container
+     } // this
+     
+diff --git a/recompui/src/util/file.cpp b/recompui/src/util/file.cpp
+index 098d3d1..ec01752 100644
+--- a/recompui/src/util/file.cpp
++++ b/recompui/src/util/file.cpp
+@@ -1,6 +1,10 @@
+ #include "file.h"
+ 
+ #include <SDL.h>
++#ifdef _UWP
++// The app's data folder (LocalState), in UTF-8, which the package's main.cpp writes before the game starts. Empty: not used.
++extern "C" char recompui_uwp_data_path[512] = {};
++#endif
+ #ifndef __EMSCRIPTEN__
+ #include "nfd.h"
+ #endif
+@@ -27,6 +31,12 @@
+ #include <emscripten/threading.h>
+ #endif
+ 
++#ifdef _UWP
++#include <functional>
++extern "C" __declspec(dllimport) void uwp_PickAFile(std::function <void(const char* path)>);
++extern "C" __declspec(dllimport) void uwp_PickMultipleFiles(std::function<void(const std::list<std::filesystem::path>)> callback);
++#endif
++
+ namespace recompui {
+ #if defined(__EMSCRIPTEN__)
+     // A browser has no file dialogs, only the page's file picker (an <input type="file">), and it hands over a file's
+@@ -131,6 +141,7 @@ namespace recompui {
+     }
+ #else
+     static void perform_file_dialog_operation(const std::function<void(bool, const std::filesystem::path&)>& callback) {
++#ifndef _UWP
+         nfdnchar_t* native_path = nullptr;
+         nfdresult_t result = NFD_OpenDialogN(&native_path, nullptr, 0, nullptr);
+ 
+@@ -143,9 +154,19 @@ namespace recompui {
+         }
+ 
+         callback(success, path);
++#else
++        uwp_PickAFile([callback](const char* path) {
++            std::filesystem::path filepath;
++            if (path) {
++                filepath = std::filesystem::path(path);
++            }
++            callback(path, filepath);
++        });
++#endif
+     }
+ 
+     static void perform_file_dialog_operation_multiple(const std::function<void(bool, const std::list<std::filesystem::path>&)>& callback) {
++#ifndef _UWP
+         const nfdpathset_t* native_paths = nullptr;
+         nfdresult_t result = NFD_OpenDialogMultipleN(&native_paths, nullptr, 0, nullptr);
+ 
+@@ -166,10 +187,22 @@ namespace recompui {
+         }
+ 
+         callback(success, paths);
++#else
++        uwp_PickMultipleFiles([callback](const std::list<std::filesystem::path> paths){
++            callback(paths.size() > 0, paths);
++        });
++#endif
+     }
+ #endif
+ 
+     std::filesystem::path file::get_app_folder_path() {
++#if defined(_UWP)
++        // Neither way below serves an Xbox app: FOLDERID_LocalAppData is a folder the Device Portal doesn't show, so no ROM
++        // could be put there, and the working folder can be the installation's, which is read-only.
++        if (recompui_uwp_data_path[0] != '\0') {
++            return std::filesystem::path{ recompui_uwp_data_path };
++        }
++#endif
+         // directly check for portable.txt (windows and native linux binary)
+         if (std::filesystem::exists("portable.txt")) {
+             return std::filesystem::current_path();

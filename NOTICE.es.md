@@ -4,60 +4,44 @@
 
 ## Sin afiliación
 
-Este proyecto no está afiliado, respaldado ni relacionado con **Nintendo** ni **Hudson Soft**,
-titulares de los derechos de *Mario Party*; ni con **Microsoft**; ni con los autores de
-[N64Recomp](https://github.com/N64Recomp/N64Recomp), [RT64](https://github.com/rt64/rt64),
-[N64ModernRuntime](https://github.com/N64Recomp/N64ModernRuntime),
-[RecompFrontend](https://github.com/N64Recomp/RecompFrontend), el proyecto del juego
-[`n64hub/mario-party-2-recomp`](https://github.com/n64hub/mario-party-2-recomp) o los forks UWP de
-**worleydl**. Aquí no se vende nada ni se pide nada a cambio.
+Proyecto de aficionados, no oficial y sin ánimo de lucro. **No está afiliado, respaldado ni relacionado con** Nintendo, Hudson Soft, Microsoft ni
+los autores de los proyectos en los que se apoya. *Mario Party*, *Nintendo 64*, *Xbox* y los demás nombres y marcas son de sus respectivos dueños.
+Aquí no se vende nada.
 
-## Lo que aquí no se distribuye
+## Lo que este repositorio no distribuye
 
-- **Ni ROM, ni datos, ni arte del juego.** La ROM la pones tú; la receta no descarga ninguna y
-  este repositorio nunca ha contenido una.
-- **Ni código recompilado.** El C que el recompilador saca de la ROM es obra derivada de la ROM
-  y se queda en la máquina que lo construyó.
-- **Ni ejecutable ni paquete.** Ni `.exe`, ni `.msix`, ni `.appx`.
-- **Ni arte.** Los mosaicos del paquete no están aquí, y menos el arte del juego.
-- **Ninguno de los parches de worleydl**, ni su paquete de dependencias UWP. La receta los toma
-  de sus repositorios.
-- **Ni el proyecto envoltorio.** La carpeta `uwp/` que produce el appx deriva de la suya y es en
-  sus repositorios donde corresponde.
+Ni ROM, ni nada sacado de una: ni su código pasado a C, ni sus dibujos, ni sus sonidos. Ni programa ni paquete compilados. Ni ninguna de las
+bibliotecas que van en el paquete. Ni partidas guardadas. Ni imágenes para el paquete: las que se usan en las consolas llevan arte que no es
+nuestro. Ni certificado de firma, ni la huella de ninguno. El `.gitignore` lo bloquea todo por extensión.
 
-## Cuánto se cita de obra ajena, y por qué
+Los guiones descargan los demás proyectos de donde los publican sus autores, en tu PC, cuando los ejecutas. La ROM la pones tú, y nada de aquí la
+busca en internet.
 
-Las herramientas de `tools/` funcionan buscando **anclas exactas** en los árboles que parchean:
-encuentran un texto conocido y ponen otro en su lugar. Esas anclas son líneas de código ajeno, y
-la única forma de publicar una herramienta que funcione es publicarlas. Medido línea a línea,
-atribuyendo cada una al archivo en el que se encontró:
+## Lo que sí contiene del trabajo de otras personas
 
-| Proyecto | Licencia | Líneas citadas | Dónde |
-|---|---|---|---|
-| [`rt64`](https://github.com/rt64/rt64) | MIT | **27** | `resolver_conflictos.py` — los marcadores de conflicto de `rt64_application.cpp` y `rt64_application_window.cpp` |
-| [`N64ModernRuntime`](https://github.com/N64Recomp/N64ModernRuntime) | GPL-3.0 | **22** | `resolver_conflictos.py` — `addresses.hpp` y `recomp.cpp` |
-| [`n64hub/mario-party-2-recomp`](https://github.com/n64hub/mario-party-2-recomp) | GPL-3.0 | **16** | `parche_uwp_build.py` — las anclas de `CMakeLists.txt` y `src/main/main.cpp` |
-| | | **65 en total** | |
+Los parches necesitan las líneas de alrededor para encontrar su sitio, y algunas de las que añaden son esas mismas con un cambio:
 
-`tools/sellar.cmake` **no cita nada**: repite con sus propias palabras el cálculo que hace el
-`apply.cmake` de `N64Recomp-browser`, que es por lo que son diez líneas y no una copia.
+| | Quitadas y alrededor | Añadidas | De quién es | Licencia |
+|---|---|---|---|---|
+| `patches/juego.patch` | 6 y 51, en 2 archivos | 30 | [Mario Party 2: Recompiled](https://github.com/n64hub/mario-party-2-recomp), de n64hub. Lo añadido es nuestro | GPL-3.0 |
+| `patches/N64ModernRuntime.patch` | 0 y 18, en 2 archivos | 12 | [N64ModernRuntime](https://github.com/N64Recomp/N64ModernRuntime). Lo añadido sigue la versión de Daniel Worley | GPL-3.0 |
+| `patches/RecompFrontend.patch` | 0 y 64, en 3 archivos | 138 | [RecompFrontend](https://github.com/N64Recomp/RecompFrontend). Lo añadido sigue la versión de Daniel Worley, menos las imágenes por segundo, que son nuestras | GPL-3.0 |
+| `patches/rt64.patch` | 43 y 213, en 10 archivos | 171 | [RT64](https://github.com/rt64/rt64). Casi todo lo añadido es de Daniel Worley; el parche dice qué tres cosas son nuestras | MIT |
+| `patches/plume.patch` | 2 y 45, en 1 archivo | 27 | [plume](https://github.com/renderbag/plume). Lo añadido es de Daniel Worley | MIT |
+| `tools/construir.py` | — | 3 | Las opciones con las que se compilan las correcciones del juego, de su `Makefile` | GPL-3.0 |
+| `LICENSE` | — | todas | El texto de la GPL-3.0, tal como lo publica la Free Software Foundation | — |
 
-Algunas de esas líneas citadas llevan comentarios de **worleydl** (`// DLW: …`), porque son el
-lado «theirs» de sus parches dentro de esos dos proyectos. Un fork conserva la licencia del
-original, así que las líneas de rt64 son MIT y las de N64ModernRuntime GPL-3.0, y así están
-listadas arriba.
+Lo demás es nuestro: `src/`, los guiones, el manifiesto y la documentación. Va bajo la misma licencia que el juego, la GPL-3.0.
 
-Todo lo citado es GPL-3.0 o MIT, y este repositorio es **GPL-3.0** para que las partes GPL-3.0
-conserven su licencia. Ver [`LICENSE`](LICENSE).
+La página de Mario Party 2: Recompiled dice que casi todo su código lo escribieron agentes de IA (Claude), dirigidos y probados por una persona. Lo
+dicen sus autores, y se repite aquí porque quien siga esta receta va a compilar ese código.
 
-## El proyecto del juego está escrito por IA
+## El paquete que compilas es tuyo, y solo tuyo
 
-[`n64hub/mario-party-2-recomp`](https://github.com/n64hub/mario-party-2-recomp) dice en su propio
-README que lo escriben agentes de IA, dirigidos y probados por una persona. Es la declaración de
-sus autores, repetida aquí porque quien siga esta receta debería saber qué está construyendo, no
-como juicio sobre ello.
+Lleva dentro código del juego, sacado de tu ROM, y piezas de muchas otras personas, cada una con su licencia; entre ellas, la letra de los menús,
+*Chiaro*, que es © de Fontworks y viene con el código del juego. No se lo pases a nadie: quien lo quiera puede hacer el suyo con esta misma receta y
+su propia ROM.
 
-## Contacto
+## Retirada
 
-Si tienes derechos sobre algo de lo anterior y quieres que se retire, escribe a
-**jajdpmail@gmail.com** y se retira.
+Escribe a **jajdpmail@gmail.com** y se retira. Sin discusión y sin demora.

@@ -1,220 +1,148 @@
-# How the port works, and the ten traps
+# How it works
 
 *(Español: [HOW-IT-WORKS.es.md](HOW-IT-WORKS.es.md))*
 
-## The shape of it: two builds, not one
+## The way, script by script
 
-| | What is built | How |
+| Script | What it does |
+|---|---|
+| `preparar.ps1` | Brings the game's code and that of its libraries, each at its commit, and puts the patches on them: first the ones the game itself brings for them and then those in `patches/`. It also downloads what already comes built for the console, and Zig |
+| `roms.ps1` | Tells your ROM by what is in it and leaves it with the name the game looks for |
+| `compilar.ps1` | Turns the ROM's code into C and compiles it (`construir.py`): first the game and its libraries, and then the program for the console, with the entry point in `src/main.cpp` |
+| `empaquetar.ps1` | Puts together the program, the libraries and the menus, with your certificate's name and the version in the manifest; draws the images that are missing (`imagenes.ps1`), and packages and signs. The ROM does not go in |
+
+What they share is in `comun.ps1`: where each thing goes, how Visual Studio and Python are found, and how each step leaves its log.
+
+## The pieces
+
+A **recompilation** turns the machine code of a ROM into C, function by function, and compiles it like any other program. The boards, the drawings
+and the music are still read from the ROM as you play.
+
+That is why it is needed twice: on the PC, to build, and on the console, to play.
+
+| Piece | What it does |
+|---|---|
+| **N64Recomp** | Turns the ROM's code into C |
+| **N64ModernRuntime** | Does what the N64's system did: threads, timing, sound and saves |
+| **mario-party-engine** | What the *Mario Party* recompilations share, such as the way the game goes from one of its small programs to another |
+| **RT64**, with **plume** | Draws what the ROM says to draw, with Direct3D 12 |
+| **RecompFrontend**, with **RmlUi** | The menus, the settings and the controllers |
+| **SDL2** and **libuwp** | The console's window, controller and sound |
+
+The rest is what a Windows program takes for granted and the console does not do:
+
+| The game expects | On the console | What is done |
 |---|---|---|
-| 1 | **The game, as static libraries** | Ninja + clang-cl, as a **desktop** target, with `-DUWP_BUILD=ON` |
-| 2 | **The appx** | The `uwp/` project, with the Visual Studio generator — the only genuine `WindowsStore` project |
+| The `main()` to be its own | It belongs to the system | Its own changes name, and it is called from `src/main.cpp` |
+| To read and write next to the program | That folder is read-only, and the other one it would use cannot be seen from outside | The ROM, the settings and the saves go to `LocalState`, which the portal shows |
+| To pick the ROM with the Windows file window | There is none | The console's own picker, and the ROM chosen is copied to `LocalState` |
+| To turn SDL2 on all at once | The console's is built without haptics, and when asked for them it turns nothing on: the game closed with `SDL not built with haptic (force feedback) support` | Its parts, one by one, and not that one |
+| 4 GB of addresses for the N64's memory | That is nearly all a game has | 512 MB, which is more than enough |
+| Nobody to mind if it waits | The system takes for hung a program that does not see to its events | It sees to them while it waits |
+| What it writes to be seen | There is nowhere | It goes to files: [What it leaves on the console](#what-it-leaves-on-the-console) |
 
-**What makes the game's code UWP is the `_UWP` macro, not the Store SDK.** That is the single
-idea the whole port rests on, and it is also why step 1 cannot use the Visual Studio generator:
+The game goes in as libraries compiled for an ordinary Windows, with a macro, `_UWP`, that turns on the changes for the console. Only
+`src/main.cpp` and the last step, the linking, are done with what the console allows, and there it shows if something is missing.
 
-- MSBuild only ships the `v143` toolset for "Application Type = UWP", never `ClangCL`, so
-  `-T ClangCL` together with `WindowsStore` gives **`error MSB8020`**;
-- and with `cl.exe` the ecosystem falls over, because it is written for clang: `-Wno-*` flags in
-  ultramodern and recompinput, and `C4146` treated as an error inside rabbitizer.
+## The corrections go first
 
-worleydl's forks do exactly this: their `CMakeSettings.json` asks for the Ninja generator and the
-`clang_cl_x64` environment, and the `.lib` paths in their `uwp/CMakeLists.txt` carry no
-configuration subfolder — which is Ninja's signature and not the Visual Studio generator's.
+The game's authors write some functions of the original game again: for the wide screen, for example. Those are the **corrections**. They are
+compiled for the N64's processor, turned into C like the rest of the ROM, and **they have the same names as the functions they replace**. On a PC the
+linker swaps them because they go first. Here everything is a library, and from a library the linker only takes what it is missing: a function could
+stay in its old version, with nothing to say so.
 
-The wrapper's `main.cpp` is a `WinMain` that calls `SDL_WinRTRunApp`, which creates the
-`CoreWindow` the system demands, and from there enters the game through `marioparty2_uwp_main()`.
+So that library goes first and whole (`/wholearchive`), and at the end `construir.py` looks in the linker's map to see that all 42 are in their new
+version. If one is missing, it stops.
 
-## What had to change in the game
+## The shaders
 
-| File | Change |
-|---|---|
-| `CMakeLists.txt` | The `UWP_BUILD` option: defines `_UWP`, turns the executable into a static library, and leaves out what belongs to the `.exe` alone (link flags, the `app.rc` icon, linking against desktop SDL2, and copying the DLLs) |
-| `src/main/main.cpp` | Under `_UWP`, `main()` becomes `marioparty2_uwp_main()` and is exported with `extern "C"` |
-| `src/main/main.cpp` | `SDL_INIT_HAPTIC` out, under the same condition the project already had for the web build |
-| `uwp/` (new) | `main.cpp`, `CMakeLists.txt`, `Package.appxmanifest`, `Assets/` and `patches/` |
+RT64 draws every new thing with a shader that is good for everything, while it compiles a tailor-made one on another thread. On the console three
+things had to change:
 
-The first three are applied by [`tools/parche_uwp_build.py`](../tools/parche_uwp_build.py), which
-looks for exact anchors and does nothing if the change is already in. The fourth is the wrapper
-project, which this repository does **not** carry: it derives from worleydl's, and his is where
-it should be taken from.
+- **The one that is good for everything did not get through the console's compiler.** Daniel Worley rewrote it for their version of RT64, and
+  that is the one used here.
+- **Black surfaces, from the opening on.** That shader throws away the sides of the triangles that are not seen, and on the console the value that
+  tells them apart, `SV_IsFrontFace`, comes the other way round: it was throwing away the ones that are seen. Now it throws none away.
+- **One scene could stop the game for 200 seconds.** A texture with several sizes (*mipmaps*) that repeat in different ways asks for a shader with
+  every case in it, and that one takes minutes to compile. It was seen in another game with this same renderer. On the console the way of the first
+  size is used for all of them, and the ordinary one is enough, which takes 0.3 s. All that changes is how the smaller sizes repeat.
 
-## The libraries: this family is one commit away from worleydl's
+## The antialiasing
 
-This is what made the port a one-evening job rather than a month. Mario Party pins the commits
-worleydl's web forks were cut against, give or take one:
+To smooth the edges, RT64 looks at two points of each pixel, and it chooses where: both down and to the right of the center, at 2/16 and 6/16 of a
+pixel, so that the flat drawings of the N64 fall where they should. The console lets them be chosen but, from what was measured, when it shares out
+the triangles over the screen it only looks as far as its usual pattern goes, which is 4/16. If the second point was all that a triangle covered of a
+piece of the screen, that point was left unpainted: specks and dashes at the seams, and in the opening a thin line across the sign.
 
-| Library | Mario Party pins | Against worleydl's patches |
+The two points are now at 0/16 and 4/16, the same distance apart. Measured on an Xbox Series X, in the game's opening, with photos of the same
+instants before and after:
+
+| **MS Anti-Aliasing**, in **Settings** → **Graphics** | Loose dots in each photo, before → now | Photos with the line, before → now |
 |---|---|---|
-| `rt64` | `5473732` | **one commit** behind; the UWP patches apply with `--3way` |
-| `plume` (inside rt64) | `d890ac8` | the `worleydl/plume-uwp` fork (`46171c8`) is **three commits** ahead and contains its whole base |
-| `N64ModernRuntime` | `cdf5abb` | 2 conflicts, both of the "keep both sides" kind |
-| `RecompFrontend` | `b2c5c18` | **no conflicts at all** |
+| **2X**, the one it comes with | 605 → 78 (101 pairs) | 36 → 0 |
+| **4X** | 206 → 78 (100 pairs) | none |
+| None | 85, against 79 with 2X as it is now (98 pairs) | none |
 
-All three games in the family pin **the same four commits**, which is why a tree patched once can
-be replicated to the other two by copying the changed files.
+With no antialiasing there are as many as now: what is left belongs to the drawing. With **4X** the last point was only 1/16 too far, and it is fixed
+in the same way. One line of the drawing is not counted, the dark edge above the stage.
 
-### The four conflicts, and why they are all the same
+## How it runs
 
-The "ours" side carries the project's web support (`__EMSCRIPTEN__` blocks) that worleydl did not
-have; the "theirs" side carries the platform change. **You have to keep both**, with worleydl's
-side conditioned on `_UWP`, so that the same tree still builds for the desktop too — which is the
-first thing the recipe needs, because without the PC path there is nowhere to compare a graphics
-fault against. [`tools/resolver_conflictos.py`](../tools/resolver_conflictos.py) does it:
+Measured on 2026-12-30 at 1920×1080, with the 2X antialiasing it comes with:
 
-| File | What is done |
+| | Series X, opening | Series X, a party | Series S, opening | Series S, a party |
+|---|---|---|---|---|
+| Frames per second, every ten seconds | 33.6 in the first ten, while it gets its shaders ready; after that, 58.5 to 60.0 | 58.1 to 60.0 | 32.3 in the first ten, while it gets its shaders ready; after that, 57.9 to 60.0 | 57.9 to 60.0 |
+| The frame that took the longest | 530 ms when starting; after 20 seconds, 34 ms | 165 ms | 500 ms when starting; after 20 seconds, 34 ms | 163 ms |
+| Memory, at most, of the 5 GB the console gives | 1.5 GB | 1.7 GB | 1.5 GB | 1.7 GB |
+
+In the parties the four players were the machine, on *Western Land*, minigames included: more than five minutes in a row on each console.
+
+## What it leaves on the console
+
+In `LocalState`, which the portal's **File explorer** shows:
+
+| | |
 |---|---|
-| `rt64_application.cpp` | The `#include "hle/rt64_uwp_mods.h"` under `#ifdef _UWP`; `showing_inspector` stays global, because both paths use it |
-| `rt64_application_window.cpp` | ⚠ worleydl left a **`#if 0`** where an `#ifdef` belonged, and that kills the desktop path (`undefined symbol: uwp_GetRefreshRate`). It becomes `#ifndef _UWP` |
-| `addresses.hpp` | Three branches: `mem_size` on Emscripten, **512 MB** on UWP (worleydl trimmed it because 4K with 4x MSAA does not fit) and 4 GB on the desktop |
-| `recomp.cpp` | `uwp_ProcessEvents()` — its declaration and its call in the UI loop — under `#ifdef _UWP` |
+| `marioparty2.n64.us.1.0.z64` | Your ROM |
+| `saves\` | Your saved games |
+| `general.json`, `graphics.json`, `sound.json` | The settings |
+| `mods\`, `mod_config\` and `mods.json` | The mods, if you add any |
+| `arranque.txt` | The start, step by step, and the crashes, with the place in the code |
+| `ritmo.txt` | Every 10 seconds, how many frames per second it was running at, how long the longest one took and how much memory it used |
+| `salida.txt` and `errores.txt` | What the game writes for whoever programs it |
 
-### What is brought in from the Rush 2 port, and what is left out
+Of the last three lines there is also the one from the time before, which ends in `-anterior.txt`. The places that come up in `arranque.txt`
+(`MarioParty2.exe+0x…`) are looked up in `compilado\MarioParty2.map`.
 
-**Left out:** the list of **seven precompiled shaders** worleydl submits at startup
-(`desc_multitexture`, `desc_mountain`, `desc_ice`…). They are **Donkey Kong 64's**: the materials
-his ubershader leaves black in *his* game. They are no good for another game and do not scale;
-leaving them in breaks the build (`use of undeclared identifier 'desc_multitexture'`), so the
-block comes out whole.
+## Switches for testing
 
-**Brought in**, because they are the cause of that and the two findings that made the previous
-port in this family playable:
+Three text files in `LocalState`. Without them, everything is the way it should be:
 
-- **Emulated culling in the ubershader** (`src/shaders/RasterPS.hlsl`). On the Xbox,
-  `SV_IsFrontFace` arrives with the opposite winding to what the rasteriser does with
-  `CULL_MODE_FRONT`, so the ubershader discards **exactly the faces you can see** and every
-  description with `culling = 1` comes out black until its specialised shader exists. Since that
-  pipeline is already created with `culling = false` and is only used *while* the specialised one
-  compiles, the cheap fix is to discard nothing.
-  ⚠ **The shader blob is the same for every platform and does not get `_UWP` on its own**: it has
-  to be added to `DXC_COMMON_OPTS` in rt64's `CMakeLists.txt` when `UWP_BUILD` is on, or the
-  `#ifdef` never reaches the HLSL.
-- **The mipmap addressing modes** (`src/hle/rt64_state.cpp`). If any level differs from level 0,
-  RT64 drops the native sampler and generates a shader with branches, which on the console costs
-  **~200 s to compile** against 0.3 s. And in the RDP it is normal for the high levels to come in
-  CLAMP while the low ones are WRAP. Taking level 0's mode for all of them took the previous
-  port's startup from 298–322 s down to 40 s, with an identical picture.
+- `argumentos.txt`, with an option of the game on each line. `--boot` goes straight into the ROM, without the **Start Game** page.
+- `entorno.txt`, with variables, one per line, like `NAME=value`.
+- `fps.txt`, empty: the counter of frames per second is there from the start. Without it, press the right stick in, or **F3**.
 
-## The ten traps
+## How it was checked
 
-**1. `patches/` needs a clang with a MIPS backend.** Neither Visual Studio 2022's `clang-cl`
-(19.1.5) nor a stock clang 22 toolchain carries it. MSYS2's CLANG64 `clang.exe` (22.1.8) does
-(`mips`, 32-bit big endian).
+**The recipe.** The guide was followed from an empty folder, with the PowerShell that comes with Windows: it took 15 minutes and 6 seconds, of which
+just under twelve went on the downloads and the patches. The only step not taken was the certificate's: it was signed with one we already had. The
+package that came out is the one that was tested.
 
-**2. ⚠⚠ But the linker must NOT be MSYS2's.** `patches/Makefile` passes `-nostdlib` in its
-`LDFLAGS`, and **LLD 22 no longer accepts it**:
+**The package**, on an Xbox Series X and on an Xbox Series S:
 
-```text
-lld: error: unknown argument: -nostdlib
-lld: error: unknown argument: -T
-lld: error: unknown argument: --unresolved-symbols=ignore-all
-```
-
-The three errors come out together and point you at "the linker is in COFF mode", which is not
-the case (`ld.lld --version` says "compatible with GNU linkers"). **LLD 19 does accept it**, and
-an ELF linker understands MIPS wherever the object came from. So: `PATCHES_C_COMPILER` from
-MSYS2, `PATCHES_LD` from an LLVM 19.
-
-**3. ⚠⚠ `vcvars64.bat` rebuilds `PATH` and drops Windows' git.** If you then append MSYS2 — for
-`make`, which the patches' Makefile needs — the first `git` found is `C:\msys64\usr\bin\git.exe`,
-which answers in **Unix paths** (`/f/...`). With that, `git rev-parse --path-format=absolute
---git-path` points somewhere else, `N64Recomp-browser`'s `apply.cmake` **cannot find its patch
-stamp**, decides the patch is not applied, and the configure dies in a three-way merge it cannot
-do. The fix is one line: put `C:\Program Files\Git\cmd` explicitly in front.
-
-**4. ⚠⚠ The web patches' stamp goes stale as soon as the port touches the same files.**
-`apply.cmake` recognises its patch is already in by two routes: the patch **reversing** cleanly
-(`git apply --reverse --check`), or a **stamp** — the patch's SHA1 plus the SHA1 of the
-checkout's `git diff HEAD` — matching what it saved. The UWP patch touches the same files, so the
-first route stops working; and the build itself writes into `lib/rt64`, so the stamp stops
-matching too. Then it tries to apply the patch again and fails:
-
-```text
-error: src/render/rt64_prebuilt_shaders.h: does not exist in index
-```
-
-because its three-way merge builds the index with `git add -u`, which **only includes already
-tracked files**, and the web patch *creates* files. The way out is to **re-stamp before every
-configure** ([`tools/sellar.cmake`](../tools/sellar.cmake), which repeats the calculation
-`apply.cmake` does when it finishes applying a patch). The web patch is still applied; all that
-changed is that there is more on top of it.
-
-⚠ And it is not only the `pc` and `libs` steps: **`tools/recompile.sh` configures N64Recomp with
-the same CMake** and runs the same `apply.cmake`, so it dies the same way. Re-stamp there too.
-
-**5. `git apply --3way` wants the state in the index** ("does not match index"): you have to
-`git -C lib/<n> add -A` first… and `git -C lib/<n> reset` afterwards, or you break trap 4. Two
-halves of the same trap.
-
-**6. A duplicate symbol between the patch and the game.** The UWP patch defines
-`osPfsIsPlug_recomp` in `librecomp/src/pak.cpp` saying there is a Controller Pak in port 1, and
-Mario Party already has its own in `src/game/libultra.cpp` saying the opposite (no Controller
-Pak, matching the runtime's own `osPfsInitPak`). Both together break the link
-(`lld-link: error: duplicate symbol`). **The game's wins.**
-
-**7. ⚠ `AddVectoredExceptionHandler` is not declared for UWP.** The function exists for app
-containers, but the SDK headers only declare it for the desktop partition, and MSBuild stops with
-`error C3861: identifier not found`. Declare it by hand with `__declspec(dllimport)` in the
-wrapper's `main.cpp`.
-
-**8. ⚠⚠ The game asks for `SDL_INIT_HAPTIC` and WinRT's SDL does not have it.** The classic
-stumble of this family, and here it comes with a name:
-
-```text
-Failed to initialize SDL2: SDL not built with haptic (force feedback) support
-Exiting with exit status '1'. Function exit_error, at file ...\src\main\main.cpp:67
-```
-
-`SDL_Init` returns **-1 for the whole set** if a single subsystem fails, so the game never even
-creates its window. The good part: the project already handles this **for the web build**
-(`#ifdef __EMSCRIPTEN__`, with the comment *"Emscripten's SDL2 is built without haptics, and
-asking for them there fails the whole call"*), so adding `|| defined(_UWP)` to that condition is
-the whole fix. The wrapper also brings the subsystems up one at a time before entering.
-
-**9. ⚠⚠ Portable mode does NOT work in the container, and worleydl's patch does not fix it
-either.** `get_app_folder_path()` looks for `portable.txt` in the **working directory**, and the
-game changes that directory to the install folder the moment it does not find `assets/` where it
-started (`src/main/main.cpp`) — and that folder is **read-only**. Down the other road,
-`FOLDERID_LocalAppData` returns `…\AC\<id>`, which the Device Portal **does not expose**: there
-would be no way to upload the ROM. The answer is for the frontend to use **LocalFolder**, which
-is what the portal calls `LocalState`.
-
-⚠ And you cannot ask SDL from in there: the game's libraries are compiled against **desktop
-SDL2** (its CMakeLists' `FetchContent`), whose headers declare neither `SDL_WinRTGetFSPathUTF8`
-nor `SDL_WINRT_PATH_LOCAL_FOLDER` — WinRT's SDL only enters when the appx is linked. The path
-travels through a global the wrapper writes before entering the game.
-
-⚠⚠ **That global is not in any of worleydl's patches, and forgetting it costs a whole build.**
-It is defined in RecompFrontend's `recompui/src/util/file.cpp`, and `get_app_folder_path` has to
-return it before it looks at `portable.txt`. Nothing complains until the very last step, when the
-appx links:
-
-```text
-main.obj : error LNK2019: unresolved external symbol recompui_uwp_data_path
-```
-
-[`tools/parche_data_path.py`](../tools/parche_data_path.py) does it, and `compilar.ps1` calls it
-at the end of the `parches` step.
-
-**10. To test with nobody in front of the console you need two switches, and both are FILES** in
-`LocalState` — they go up or come down in seconds, with no recompiling and no reinstalling:
-
-| File | What it does |
+| Test | Detail |
 |---|---|
-| `autoarranque.txt` | The wrapper adds `--boot` to the game's arguments, which is the project's own development switch: it enters the ROM on the launcher's first frame, with nobody pressing "Start Game" |
-| `fps.txt` | The FPS counter starts switched on, which on a console is the only way to see it without a controller in hand to press **R3** |
+| Installing it | On a console without the game: until it is opened once there is no folder for the ROM, and uploading it fails; opened once, it says **Load ROM**; with the ROM in its place and opened again, **Start Game** |
+| With the seed first | It went in, and the package on top of it |
+| On top of another version | The ROM, the settings and the saved game stayed |
+| A party | The four players set to **COM**, from turn 5 to turn 7 on the Series X and to turn 8 on the Series S, with their minigames. `errores.txt` was left empty |
+| Saving | Saved after every turn, the file changed each time one ended. Closed halfway through a turn and opened again, it offered that turn and went on from its start: turn 7 on the Series X and turn 8 on the Series S |
+| Leaving with the Xbox button | Back after ten minutes, it went on where it was. When another game was opened, the console closed it |
+| The first page and the settings | **Exit** closes the game, and **Controls** and **Graphics** have what the guide says of them |
+| Removing it | Only this game went from the console's list |
 
-⚠ `fps.txt` **is looked for in the data folder, not the working directory**, precisely because of
-trap 9: by the time the counter looks, the game has already moved to the install folder.
+The game was driven with keys sent from a PC, through the portal.
 
-## What was NOT the port's fault
-
-Worth recording, because it saves the next person from chasing the wrong thing:
-
-- The **gamma** fault that the third game in this family had — everything flat looking washed out
-  and blown — was the **game project's**, not the port's: the game switches the N64's gamma
-  correction off at boot and that call was not reaching the recompiled code, so every frame went
-  through the console's curve. Reported upstream and fixed the same day. **Mario Party 1 and 2
-  never had it**: their symbol files name `osViSetSpecialFeatures` correctly, so the call always
-  reached the runtime.
-- The **black surfaces** in the intro were the ubershader culling, which is a console-side
-  difference in `SV_IsFrontFace` — that one *is* the port's, and it is fixed above.
+**Not tested on the console:** a real controller, the sound heard by a person, several players, choosing the ROM by hand and the mods. And nobody has
+played a whole party from beginning to end.

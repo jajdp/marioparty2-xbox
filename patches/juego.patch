@@ -1,0 +1,113 @@
+Mario Party 2: Recompiled for the Xbox Series: the game's own code.
+
+Everything is behind _UWP or UWP_BUILD, so a build for the PC stays as it was.
+
+- CMakeLists.txt: static libraries instead of a program, which tools/construir.py links with the package's own main.cpp; and
+  what tools/preparar.ps1 and tools/construir.py have already done is not done again: the web version's patches, and the game's
+  corrections, which here need no make.
+- src/main/main.cpp: main() has another name, for that main.cpp to call it, and SDL2 without haptics, which the console's build
+  does not have and which would take the controllers down with it.
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index b890a31..9b8a7a8 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -24,6 +24,13 @@ if (WIN32)
+     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -D_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR")
+ endif()
+ 
++# Xbox Series: static libraries, which the recipe links into the app (its tools/construir.py). _UWP is what turns the code to
++# the console.
++option(UWP_BUILD "Static libraries for the Xbox's app package, and no program" OFF)
++if (UWP_BUILD)
++    add_compile_definitions(_UWP)
++endif()
++
+ if (APPLE)
+     enable_language(OBJC OBJCXX)
+ endif()
+@@ -68,8 +75,11 @@ endif()
+ # are built on, with its patches/ applied, if tools/build_n64recomp.sh hasn't already. The desktop build takes them too:
+ # the code the patched N64Recomp writes uses the patched recomp.h (RECOMP_TAIL_CALL), and the web support in them is
+ # behind __EMSCRIPTEN__.
+-include(${CMAKE_SOURCE_DIR}/lib/N64Recomp-browser/patches/apply.cmake)
+-n64recomp_browser_apply_patches(${CMAKE_SOURCE_DIR}/lib)
++# For the Xbox the recipe has put them already, with its own changes over them (its tools/preparar.ps1).
++if (NOT UWP_BUILD)
++    include(${CMAKE_SOURCE_DIR}/lib/N64Recomp-browser/patches/apply.cmake)
++    n64recomp_browser_apply_patches(${CMAKE_SOURCE_DIR}/lib)
++endif()
+ 
+ # The engine draws a frame in several RSP tasks (one a camera, the board's sprites and text in a later one), which RT64
+ # interpolates as one game frame with RT64_GAME_FRAME_WORKLOADS, on with Emscripten and here on the desktop too: each
+@@ -163,7 +173,10 @@ if (MP_PATCHES)
+         ${CMAKE_SOURCE_DIR}/RecompiledPatches/patches.c
+         ${CMAKE_SOURCE_DIR}/RecompiledPatches/patches_bin.c
+     )
++endif()
+ 
++# For the Xbox the recipe has made RecompiledPatches already, with no need of make (its tools/construir.py).
++if (MP_PATCHES AND NOT UWP_BUILD)
+     # make is incremental, so this runs every build and relinks only when a patch source changed.
+     add_custom_target(PatchesBin
+         COMMAND ${CMAKE_COMMAND} -E env CC=${PATCHES_C_COMPILER} LD=${PATCHES_LD} make
+@@ -200,7 +213,11 @@ if (MP_PATCHES)
+     )
+ endif()
+ 
+-add_executable(MarioParty2Recompiled)
++if (UWP_BUILD)
++    add_library(MarioParty2Recompiled STATIC)
++else()
++    add_executable(MarioParty2Recompiled)
++endif()
+ 
+ target_sources(MarioParty2Recompiled PRIVATE
+     ${CMAKE_SOURCE_DIR}/src/main/main.cpp
+@@ -288,7 +305,10 @@ if (WIN32)
+     target_link_directories(MarioParty2Recompiled PRIVATE
+         ${sdl2_SOURCE_DIR}/lib/x64
+     )
++    add_compile_definitions(NOMINMAX)
++endif()
+ 
++if (WIN32 AND NOT UWP_BUILD)
+     add_custom_command(TARGET MarioParty2Recompiled POST_BUILD
+         COMMAND ${CMAKE_COMMAND} -E copy_if_different
+             "${sdl2_SOURCE_DIR}/lib/x64/SDL2.dll"
+@@ -309,7 +329,6 @@ if (WIN32)
+ 
+     target_sources(MarioParty2Recompiled PRIVATE ${CMAKE_SOURCE_DIR}/icons/app.rc)
+     target_link_libraries(MarioParty2Recompiled PRIVATE SDL2 Winmm.lib)
+-    add_compile_definitions(NOMINMAX)
+ endif()
+ 
+ if (APPLE)
+diff --git a/src/main/main.cpp b/src/main/main.cpp
+index 880921b..e5cd0c5 100644
+--- a/src/main/main.cpp
++++ b/src/main/main.cpp
+@@ -75,8 +75,9 @@ ultramodern::gfx_callbacks_t::gfx_data_t create_gfx() {
+     SDL_SetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, "1");
+     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
+ 
+-    // Emscripten's SDL2 is built without haptics, and asking for them there fails the whole call, gamepads with it.
+-#ifdef __EMSCRIPTEN__
++    // Emscripten's SDL2 is built without haptics, and asking for them there fails the whole call, gamepads with it. The same
++    // goes for SDL2's Xbox build.
++#if defined(__EMSCRIPTEN__) || defined(_UWP)
+     const Uint32 sdl_subsystems = SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER | SDL_INIT_JOYSTICK;
+ #else
+     const Uint32 sdl_subsystems = SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER | SDL_INIT_JOYSTICK | SDL_INIT_HAPTIC;
+@@ -421,7 +422,11 @@ void reorder_texture_pack(recomp::mods::ModContext&) {
+     recompui::renderer::trigger_texture_pack_update();
+ }
+ 
++#ifdef _UWP
++int marioparty2_uwp_main(int argc, char** argv) { // the app package's main.cpp calls it
++#else
+ int main(int argc, char** argv) {
++#endif
+     for (int i = 1; i < argc; i++) {
+         if (strcmp(argv[i], "--boot") == 0) {
+             autoboot = true;

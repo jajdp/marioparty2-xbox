@@ -1,0 +1,511 @@
+RT64, the renderer, for the Xbox Series.
+
+Most of it is Daniel Worley's work, from the forks rt64-dev and plume-uwp (worleydl on GitHub); this puts it on the version the
+game uses, and adds the three changes marked as ours.
+
+- src/common/rt64_mapped_file.*, rt64_filesystem_zip.cpp: texture packs are read with ReadFile, as an app cannot map big files.
+- src/hle/rt64_application_window.cpp: the screen's refresh rate comes from libuwp.
+- src/shared/rt64_color_combiner.h, src/shaders/TextureSampler.hlsli: the shader that serves for everything, written so that the
+  console's compiler takes it: the two cycles one after the other, loops left as loops, and one volatile.
+- src/shaders/RasterPS.hlsl: one way out of the function, for the same reason. (Ours: nothing is culled there, because the console's
+  SV_IsFrontFace comes the other way round.)
+- src/hle/rt64_state.cpp: (ours) a mipmap whose levels wrap in different ways no longer asks for a shader that takes 200 seconds.
+- src/render/rt64_raster_shader.cpp: (ours) the points where the antialiasing looks at each pixel, moved to where the console's
+  rasterizer reaches: it left specks, dashes and lines at the seams between triangles.
+- CMakeLists.txt: the shaders know which console they are for.
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 5920c8b..ab72916 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -139,6 +139,10 @@ set(ANDROID_ABI arm64-v8a)
+ 
+ # For DXC
+ set (DXC_COMMON_OPTS "-I${PROJECT_SOURCE_DIR}/src")
++# The shaders are told about the Xbox too (RasterPS.hlsl).
++if (UWP_BUILD)
++    list(APPEND DXC_COMMON_OPTS "-D" "_UWP")
++endif()
+ # WebGPU has no descriptor indexing, so its shaders always bind textures per draw (TextureSampler.hlsli).
+ if (RT64_PER_DRAW_TEXTURES OR RT64_WGSL)
+     list(APPEND DXC_COMMON_OPTS "-D" "PER_DRAW_TEXTURES")
+diff --git a/src/common/rt64_filesystem_zip.cpp b/src/common/rt64_filesystem_zip.cpp
+index e1a03ee..8e252ee 100644
+--- a/src/common/rt64_filesystem_zip.cpp
++++ b/src/common/rt64_filesystem_zip.cpp
+@@ -50,7 +50,11 @@ namespace RT64 {
+ 
+         mz_zip_archive zipArchive = {};
+         std::string zipPathStr = zipPath.u8string();
++#ifndef _UWP
+         impl->archiveOpen = mz_zip_reader_init_mem(&zipArchive, impl->zipMappedFile.data(), impl->zipMappedFile.size(), MZ_ZIP_FLAG_DO_NOT_SORT_CENTRAL_DIRECTORY);
++#else
++        impl->archiveOpen = mz_zip_reader_init_file(&zipArchive, zipPathStr.c_str(), MZ_ZIP_FLAG_DO_NOT_SORT_CENTRAL_DIRECTORY);
++#endif
+         impl->basePath = basePath.empty() ? std::string() : (basePath + "/");
+         impl->zipPath = zipPath;
+         
+@@ -135,11 +139,27 @@ namespace RT64 {
+             return false;
+         }
+ 
++// DLW: file handle and ReadFile on UWP, where large memory mapped files are a no-go
++#ifndef _UWP
+         // Validate the local dir header.
+         const char *localDirHeader = reinterpret_cast<const char *>(&impl->zipMappedFile.data()[it->second.localHeaderOffset]);
+         if (MZ_READ_LE32(localDirHeader) != MZ_ZIP_LOCAL_DIR_HEADER_SIG) {
+             return false;
+         }
++#else
++        // Set up the overlapped structure for asynchronous I/O.
++        OVERLAPPED overlapped = {};
++        overlapped.Offset = static_cast<DWORD>(it->second.localHeaderOffset & 0xFFFFFFFF);
++        overlapped.OffsetHigh = static_cast<DWORD>((it->second.localHeaderOffset >> 32) & 0xFFFFFFFF);
++
++        DWORD bytesRead = 0;
++        char localDirHeader[MZ_ZIP_LOCAL_DIR_HEADER_SIZE];
++
++        // Read the local directory header to validate it.
++        if (!ReadFile(impl->zipMappedFile.handle(), localDirHeader, MZ_ZIP_LOCAL_DIR_HEADER_SIZE, &bytesRead, &overlapped)) {
++            return false;
++        }
++#endif
+ 
+         // Skip over unused data of the header.
+         uint32_t ldhFilenameLenOfs = MZ_READ_LE16(localDirHeader + MZ_ZIP_LDH_FILENAME_LEN_OFS);
+@@ -147,14 +167,33 @@ namespace RT64 {
+         size_t dataAddress = it->second.localHeaderOffset + MZ_ZIP_LOCAL_DIR_HEADER_SIZE + ldhFilenameLenOfs + ldhExtraLenOfs;
+ 
+         // Make sure output vector has enough bytes to hold the data.
++#ifndef _UWP
+         const uint8_t *zipFileData = reinterpret_cast<const uint8_t *>(&impl->zipMappedFile.data()[dataAddress]);
++#else
++        // Move to the actual file data to decompress.
++        overlapped.Offset = static_cast<DWORD>(dataAddress & 0xFFFFFFFF);
++        overlapped.OffsetHigh = static_cast<DWORD>((dataAddress >> 32) & 0xFFFFFFFF);
++
++        const uint8_t* zipFileData = new uint8_t[it->second.compressedSize];
++        // Read the compressed data into the buffer.
++        if (!ReadFile(impl->zipMappedFile.handle(), const_cast<uint8_t*>(zipFileData), it->second.compressedSize, &bytesRead, &overlapped)) {
++            delete[] zipFileData;
++            return false;
++        }
++#endif
+         if (it->second.compression == FileSystemZipInfo::Compression::Zstd) {
+             if (ZSTD_decompress(fileData, it->second.uncompressedSize, zipFileData, it->second.compressedSize) != it->second.uncompressedSize) {
++#ifdef _UWP
++                delete[] zipFileData;
++#endif
+                 return false;
+             }
+         }
+         else if (it->second.compression == FileSystemZipInfo::Compression::Deflate) {
+             if (tinfl_decompress_mem_to_mem(fileData, it->second.uncompressedSize, zipFileData, it->second.compressedSize, TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF) == TINFL_DECOMPRESS_MEM_TO_MEM_FAILED) {
++#ifdef _UWP
++                delete[] zipFileData;
++#endif
+                 return false;
+             }
+         }
+@@ -162,6 +201,9 @@ namespace RT64 {
+             memcpy(fileData, zipFileData, it->second.uncompressedSize);
+         }
+ 
++#ifdef _UWP
++        delete[] zipFileData;
++#endif
+         return true;
+     }
+ 
+diff --git a/src/common/rt64_mapped_file.cpp b/src/common/rt64_mapped_file.cpp
+index c5e9978..c7fc018 100644
+--- a/src/common/rt64_mapped_file.cpp
++++ b/src/common/rt64_mapped_file.cpp
+@@ -61,6 +61,9 @@ namespace RT64 {
+             return false;
+         }
+ 
++// DLW: UWP has faux virtual memory so large texture packs won't work with this setup
++//      Switch to ReadFile with thread-local overlapped offsets, DO NOT modify the global pointer
++#ifndef _UWP
+         fileMappingHandle = CreateFileMappingW(fileHandle, nullptr, PAGE_READONLY, 0, 0, nullptr);
+         if (fileMappingHandle == nullptr) {
+             fprintf(stderr, "CreateFileMappingW failed with error %lu.\n", GetLastError());
+@@ -78,6 +81,7 @@ namespace RT64 {
+             fileHandle = nullptr;
+             return false;
+         }
++#endif
+ 
+         return true;
+ #   else
+@@ -109,12 +113,22 @@ namespace RT64 {
+ 
+     bool MappedFile::isOpen() const {
+ #   if defined(_WIN32)
++#ifndef _UWP
+         return (fileView != nullptr);
++#else
++        return (fileHandle != nullptr);
++#endif
+ #   else
+         return (fileView != MAP_FAILED);
+ #   endif
+     }
+ 
++#   if defined(_WIN32)
++    HANDLE MappedFile::handle() const {
++        return fileHandle;
++    }
++#   endif
++
+     uint8_t *MappedFile::data() const {
+         return reinterpret_cast<uint8_t *>(fileView);
+     }
+diff --git a/src/common/rt64_mapped_file.h b/src/common/rt64_mapped_file.h
+index ff1c45a..63c8325 100644
+--- a/src/common/rt64_mapped_file.h
++++ b/src/common/rt64_mapped_file.h
+@@ -30,6 +30,9 @@ namespace RT64 {
+         ~MappedFile();
+         bool open(const std::filesystem::path &path);
+         bool isOpen() const;
++#   if defined(_WIN32)
++        HANDLE handle() const;
++#   endif
+         uint8_t *data() const;
+         size_t size() const;
+     };
+diff --git a/src/hle/rt64_application_window.cpp b/src/hle/rt64_application_window.cpp
+index 75800e1..e6d8cd0 100755
+--- a/src/hle/rt64_application_window.cpp
++++ b/src/hle/rt64_application_window.cpp
+@@ -23,6 +23,10 @@
+ 
+ #include "common/rt64_common.h"
+ 
++#ifdef _UWP
++extern "C" __declspec(dllimport) float uwp_GetRefreshRate(); // libuwp
++#endif
++
+ namespace RT64 {
+     // ApplicationWindow
+ 
+@@ -259,6 +263,7 @@ namespace RT64 {
+         // and the present queue takes the smaller of the two rates.
+         refreshRate = UINT32_MAX;
+ #   elif defined(_WIN32)
++#ifndef _UWP
+         HMONITOR monitor = MonitorFromWindow(windowHandle, MONITOR_DEFAULTTONEAREST);
+         MONITORINFOEX info = {};
+         info.cbSize = sizeof(info);
+@@ -281,6 +286,9 @@ namespace RT64 {
+         else {
+             refreshRate = displayMode.dmDisplayFrequency;
+         }
++#else
++        refreshRate = (uint32_t) uwp_GetRefreshRate();
++#endif
+ 
+         // FIXME: This function truncates refresh rates that'd otherwise round to the correct rate in most cases.
+         // This hack will fix most common cases where refresh rates divisble by 10 are truncated to the wrong value.
+diff --git a/src/hle/rt64_state.cpp b/src/hle/rt64_state.cpp
+index b3fa163..a08bff3 100644
+--- a/src/hle/rt64_state.cpp
++++ b/src/hle/rt64_state.cpp
+@@ -1301,6 +1301,11 @@ namespace RT64 {
+                         const interop::RDPTile &tile0 = rdpTiles[callDesc.tileIndex];
+                         if (usesLOD && (callDesc.tileCount > 1)) {
+                             bool sameModes = true;
++                            // On the Xbox the shader that branches on its tiles' modes takes minutes to compile (about
++                            // 200 s, 0.3 s the other), and a mipmap whose last levels clamp where its first ones wrap is
++                            // enough to ask for it. There the first level's modes are taken for all of them: only how
++                            // the smallest levels repeat changes.
++#                       ifndef _UWP
+                             for (uint32_t t = 1; (t < callDesc.tileCount) && sameModes; t++) {
+                                 const interop::RDPTile &tileLevel = rdpTiles[callDesc.tileIndex + t];
+                                 sameModes = 
+@@ -1309,6 +1314,7 @@ namespace RT64 {
+                                     (tileLevel.fmt == tile0.fmt) &&
+                                     (tileLevel.siz == tile0.siz);
+                             }
++#                       endif
+ 
+                             if (sameModes) {
+                                 flags.dynamicTiles = false;
+diff --git a/src/render/rt64_raster_shader.cpp b/src/render/rt64_raster_shader.cpp
+index e7a0578..5c12139 100644
+--- a/src/render/rt64_raster_shader.cpp
++++ b/src/render/rt64_raster_shader.cpp
+@@ -555,6 +555,18 @@ namespace RT64 {
+                 assert(false && "Unknown sample count.");
+                 break;
+             }
++
++#       if defined(_UWP)
++            // The Xbox's rasterizer looks no farther from the center of a pixel than the standard patterns go: 4/16 with
++            // two samples, 6/16 with four. A sample beyond that was left unpainted wherever it was all a triangle covered
++            // of a tile of the screen, which left specks, dashes and lines at the seams between triangles. These are the
++            // same patterns, moved until they fit.
++            const int8_t beyond = (sampleCount == 2) ? 2 : ((sampleCount == 4) ? 1 : 0);
++            for (uint32_t i = 0; i < sampleCount; i++) {
++                locations[i].x -= beyond;
++                locations[i].y -= beyond;
++            }
++#       endif
+         }
+ 
+         return multisampling;
+diff --git a/src/shaders/RasterPS.hlsl b/src/shaders/RasterPS.hlsl
+index 1e76c38..5a488c8 100644
+--- a/src/shaders/RasterPS.hlsl
++++ b/src/shaders/RasterPS.hlsl
+@@ -120,10 +120,16 @@ LIBRARY_EXPORT bool RasterPS(const RenderParams rp, float4 vertexPosition, float
+     float2 ddyVertexUV = ddy(vertexUV);
+ 
+     const OtherMode otherMode = { rp.omL, rp.omH };
++    bool writeResult = true;
++
+ #if defined(DYNAMIC_RENDER_PARAMS)
++    // Nothing is culled on the Xbox: SV_IsFrontFace comes there the other way round from the rasterizer's own culling, so
++    // this threw away the very faces that are seen. This shader only draws while a draw's own one compiles.
++#   ifndef _UWP
+     if ((otherMode.cycleType() != G_CYC_COPY) && renderFlagCulling(rp.flags) && isFrontFace) {
+-        return false;
++        writeResult = false;
+     }
++#   endif
+ #endif
+     
+     const uint instanceIndex = instanceRenderIndices[RENDER_INDEX].instanceIndex;
+@@ -149,13 +155,13 @@ LIBRARY_EXPORT bool RasterPS(const RenderParams rp, float4 vertexPosition, float
+     if (depthClampNear) {
+         // Since depth clip is disabled on the PSO so near clip can be ignored, we manually clip any values above the allowed depth.
+         if (vertexPosition.z > MaxDepth) {
+-            return false;
++            writeResult = false;
+         }
+     }
+     // Do depth clipping manually on the fragment shader if pipeline's depth bounds are not being used due to lack of hardware support.
+     else if (!pipelineDepthBounds) {
+         if ((vertexPosition.z < 0.0f) || (vertexPosition.z > MaxDepth)) {
+-            return false;
++            writeResult = false;
+         }
+     }
+ 
+@@ -182,7 +188,7 @@ LIBRARY_EXPORT bool RasterPS(const RenderParams rp, float4 vertexPosition, float
+         // Perform the decal depth tolerance check.
+         const float DepthTolerance = max(CoplanarDepthTolerance(surfaceDepth), dz);
+         if (abs(pixelDepth - surfaceDepth) > DepthTolerance) {
+-            return false;
++            writeResult = false;
+         }
+ #endif
+     }
+@@ -324,12 +330,12 @@ LIBRARY_EXPORT bool RasterPS(const RenderParams rp, float4 vertexPosition, float
+     // Alpha compare.
+     if (otherMode.alphaCompare() == G_AC_DITHER) {
+         if (alphaCompareValue < nextRand(randomSeed)) {
+-            return false;
++            writeResult = false;
+         }
+     }
+     else if (otherMode.alphaCompare() == G_AC_THRESHOLD) {
+         if (alphaCompareValue < instanceRDPParams[instanceIndex].blendColor.a) {
+-            return false;
++            writeResult = false;
+         }
+     }
+     
+@@ -341,7 +347,7 @@ LIBRARY_EXPORT bool RasterPS(const RenderParams rp, float4 vertexPosition, float
+     // Discard all pixels without coverage.
+     const float CoverageThreshold = 1.0f / cvgRange;
+     if (resultCvg < CoverageThreshold) {
+-        return false;
++        writeResult = false;
+     }
+     
+     // Add the blender if it can be replicated with simple emulation.
+@@ -396,7 +402,7 @@ LIBRARY_EXPORT bool RasterPS(const RenderParams rp, float4 vertexPosition, float
+     }
+ #endif
+     
+-    return true;
++    return writeResult;
+ }
+ 
+ #if defined(DYNAMIC_RENDER_PARAMS)
+diff --git a/src/shaders/TextureSampler.hlsli b/src/shaders/TextureSampler.hlsli
+index 39b86ec..40ca4f7 100644
+--- a/src/shaders/TextureSampler.hlsli
++++ b/src/shaders/TextureSampler.hlsli
+@@ -22,8 +22,10 @@
+ // code beforehand, keep the loops too (SPEC_CONSTANT_LOOPS, CMakeLists.txt).
+ #if defined(DYNAMIC_RENDER_PARAMS) || defined(SPEC_CONSTANT_LOOPS)
+ #define USE_FOR_LOOPS 1
++#define ROLLUP [loop]
+ #else
+ #define USE_FOR_LOOPS 0
++#define ROLLUP [unroll]
+ #endif
+ 
+ // Where a tile's texture is. With descriptor indexing, textureIndex is the texture cache index of the tile's texture
+@@ -344,7 +346,7 @@ float4 sampleTextureLevel(const RDPTile rdpTile, const GPUTile gpuTile, bool fil
+     if ((nativeSampler == NATIVE_SAMPLER_NONE) || gpuTileUsesTMEM) {
+ #if USE_FOR_LOOPS
+         int numSamples = select_uint(filtering, 4, 1);
+-        [unroll]
++        ROLLUP
+         for (int i = 0; i < numSamples; i++) {
+             samples[i] = clampWrapMirrorSample(rdpTile, gpuTile, tcScale, texelBaseInt + int2(i >> 1, i & 1), tlut, gpuTileUsesTMEM, mipLevel);
+         }
+@@ -361,7 +363,7 @@ float4 sampleTextureLevel(const RDPTile rdpTile, const GPUTile gpuTile, bool fil
+     else {
+ #if USE_FOR_LOOPS
+         int numSamples = select_uint(filtering, 4, 1);
+-        [unroll]
++        ROLLUP
+         for (int i = 0; i < numSamples; i++) {
+             samples[i] = sampleTileTextureNative(gpuTile, nativeSampler, texelBaseInt + int2(i >> 1, i & 1));
+         }
+@@ -492,7 +494,7 @@ float4 sampleTexture(OtherMode otherMode, RenderFlags renderFlags, float2 inputU
+ 
+     // Perform the RDP sampling.
+ #if USE_FOR_LOOPS
+-    [unroll]
++    ROLLUP
+     for (uint i = 0; i < numRDPSamples; i++) {
+         textureSamples[i] = sampleTextureLevel(rdpTile, gpuTile, filterBilerp, filterAverage, linearFiltering, uvCoord, tlut, canDecodeTMEM, RDPMipLevels[i], usesHDR);
+     }
+diff --git a/src/shared/rt64_color_combiner.h b/src/shared/rt64_color_combiner.h
+index bf3d719..95b9de6 100644
+--- a/src/shared/rt64_color_combiner.h
++++ b/src/shared/rt64_color_combiner.h
+@@ -564,8 +564,19 @@ namespace interop {
+             i = clamp(i, 0.0f, 1.0f);
+         }
+ 
+-        void runCycle(Inputs inputs, uint cycle, bool twoCycle, inout float4 combinerColor) {
+-            const bool secondCycleInputs = (cycle == 1);
++
++#ifdef DYNAMIC_RENDER_PARAMS
++#define XBOX_VOLATILE volatile
++#else
++#define XBOX_VOLATILE
++#endif
++
++        float runCycles(Inputs inputs, uint cycles, inout float4 combinerColor) {
++            float alphaOut = 0.0f;
++            float4 first = float4(0.0f, 0.0f, 0.0f, 0.0f);
++
++            XBOX_VOLATILE const bool secondCycleInputs = (cycles == 1);
++
+             const ColorInput CA = decodeColorInput(0, secondCycleInputs);
+             const ColorInput CB = decodeColorInput(1, secondCycleInputs);
+             const ColorInput CC = decodeColorInput(2, secondCycleInputs);
+@@ -574,38 +585,63 @@ namespace interop {
+             const AlphaInput AB = decodeAlphaInput(1, secondCycleInputs);
+             const AlphaInput AC = decodeAlphaInput(2, secondCycleInputs);
+             const AlphaInput AD = decodeAlphaInput(3, secondCycleInputs);
+-            const bool secondCycle = twoCycle && secondCycleInputs;
++
++            float4 second;
++            if (!inputs.alphaOnly) {
++                second.rgb = (fromColorInput(inputs, false, CA, first) - fromColorInput(inputs, false, CB, first)) *
++                    fromColorInput(inputs, false, CC, first) + fromColorInput(inputs, false, CD, first);
++            }
++
++            second.a = (fromAlphaInput(inputs, false, AA, first.a) - fromAlphaInput(inputs, false, AB, first.a)) *
++                fromAlphaInput(inputs, false, AC, first.a) + fromAlphaInput(inputs, false, AD, first.a);
++
++            alphaOut = second.a;
++
++            if (cycles == 1) { // DLW: Not sure why secondCycleInputs doesn't play nice here...
++                combinerColor = second;
++                return alphaOut;
++            }
++
++            // === SECOND CYCLE ===
++
++            const ColorInput CA2 = decodeColorInput(0, true);
++            const ColorInput CB2 = decodeColorInput(1, true);
++            const ColorInput CC2 = decodeColorInput(2, true);
++            const ColorInput CD2 = decodeColorInput(3, true);
++            const AlphaInput AA2 = decodeAlphaInput(0, true);
++            const AlphaInput AB2 = decodeAlphaInput(1, true);
++            const AlphaInput AC2 = decodeAlphaInput(2, true);
++            const AlphaInput AD2 = decodeAlphaInput(3, true);
++
+ 
+             // Simulate the wrap on the inputs of the second cycle.
+-            if (secondCycle) {
+-                if (AC == A_COMBINED) {
+-                    wrapInputC(combinerColor.a);
+-                }
+-                else {
+-                    wrapInputABD(combinerColor.a);
+-                }
++            if (AC2 == A_COMBINED) {
++                wrapInputC(second.a);
++            }
++            else {
++                wrapInputABD(second.a);
+             }
+ 
+             if (!inputs.alphaOnly) {
+-                if (secondCycle) {
+-                    if (CC == C_COMBINED) {
+-                        wrapInputC(combinerColor.r);
+-                        wrapInputC(combinerColor.g);
+-                        wrapInputC(combinerColor.b);
+-                    }
+-                    else {
+-                        wrapInputABD(combinerColor.r);
+-                        wrapInputABD(combinerColor.g);
+-                        wrapInputABD(combinerColor.b);
+-                    }
++                if (CC2 == C_COMBINED) {
++                    wrapInputC(second.r);
++                    wrapInputC(second.g);
++                    wrapInputC(second.b);
++                }
++                else {
++                    wrapInputABD(second.r);
++                    wrapInputABD(second.g);
++                    wrapInputABD(second.b);
+                 }
+ 
+-                combinerColor.rgb = (fromColorInput(inputs, secondCycle, CA, combinerColor) - fromColorInput(inputs, secondCycle, CB, combinerColor)) *
+-                    fromColorInput(inputs, secondCycle, CC, combinerColor) + fromColorInput(inputs, secondCycle, CD, combinerColor);
++                combinerColor.rgb = (fromColorInput(inputs, true, CA2, second) - fromColorInput(inputs, true, CB2, second)) *
++                    fromColorInput(inputs, true, CC2, second) + fromColorInput(inputs, true, CD2, second);
+             }
+ 
+-            combinerColor.a = (fromAlphaInput(inputs, secondCycle, AA, combinerColor.a) - fromAlphaInput(inputs, secondCycle, AB, combinerColor.a)) *
+-                fromAlphaInput(inputs, secondCycle, AC, combinerColor.a) + fromAlphaInput(inputs, secondCycle, AD, combinerColor.a);
++            combinerColor.a = (fromAlphaInput(inputs, true, AA2, second.a) - fromAlphaInput(inputs, true, AB2, second.a)) *
++                fromAlphaInput(inputs, true, AC2, second.a) + fromAlphaInput(inputs, true, AD2, second.a);
++
++            return alphaOut;
+         }
+ 
+         void run(Inputs inputs, out float4 combinerColor, out float alphaCompareValue) {
+@@ -615,15 +651,10 @@ namespace interop {
+             const bool twoCycle = (cycleType == G_CYC_2CYCLE);
+             if (cycleType == G_CYC_COPY) {
+                 combinerColor = inputs.texVal0.rgba;
++                alphaCompareValue = combinerColor.a;
+             }
+             else {
+-                runCycle(inputs, twoCycle ? 0 : 1, twoCycle, combinerColor);
+-            }
+-
+-            alphaCompareValue = combinerColor.a;
+-
+-            if (cycleType == G_CYC_2CYCLE) {
+-                runCycle(inputs, 1, twoCycle, combinerColor);
++                alphaCompareValue = runCycles(inputs, twoCycle ? 2 : 1, combinerColor);
+             }
+ 
+             wrapClamp(combinerColor.r);
