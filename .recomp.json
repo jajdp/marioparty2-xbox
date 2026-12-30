@@ -1,0 +1,54 @@
+{
+  "$schema": "https://recomp.fyi/schema/v1.json",
+  "game": "Mario Party 2",
+  "wikidata": "Q1205676",
+  "system": "N64",
+  "type": "recomp",
+  "original": {
+    "region": "USA",
+    "serial": "NUS-NMWE-USA",
+    "sha1": "166eda1c05670d337e2c3f15a5db528ae1e5d6e3",
+    "crc32": "e58a1955",
+    "size": 33554432
+  },
+  "project": "Mario Party 2: Recompiled for Xbox (UWP port)",
+  "status": "in-progress",
+  "targets": [
+    "Xbox Series"
+  ],
+  "toolchain": [
+    "N64recomp",
+    "Rt64"
+  ],
+  "approach": "UWP port of n64hub's static recompilation, made with N64Recomp; it draws with RT64.",
+  "started": "2026-10-31",
+  "maintainers": [
+    {
+      "name": "jajdp",
+      "link": "https://github.com/jajdp"
+    }
+  ],
+  "links": [
+    {
+      "label": "Original project",
+      "url": "https://github.com/n64hub/mario-party-2-recomp"
+    },
+    {
+      "label": "Engine of the three games",
+      "url": "https://github.com/n64hub/mario-party-engine"
+    }
+  ],
+  "help": [
+    "Play a whole party with a controller and report how it went",
+    "Check the sound on the console"
+  ],
+  "tags": [
+    "xbox",
+    "uwp",
+    "dev-mode",
+    "party",
+    "60fps",
+    "1080p"
+  ],
+  "notes": "This is a port: the recompilation is Mario Party 2: Recompiled, by n64hub, in its version 0.2.4. This repository has what the Xbox needs, as a recipe to build it, with no executables. On Series X and Series S it runs at 60 FPS at 1080p, and it saves the game: the computer players went through a few turns on their own, with their minigames. Still to do: play a whole party with a controller and check the sound."
+}
