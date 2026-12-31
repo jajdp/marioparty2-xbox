@@ -90,11 +90,11 @@ escenario.
 
 Medido el 2026-12-30 a 1920×1080, con el suavizado 2X que trae de fábrica:
 
-| | Series X, apertura, con la v0.2.4 | Series X, una partida, con la v0.2.4 | Series S, apertura | Series S, una partida |
+| | Series X, apertura | Series X, una partida | Series S, apertura | Series S, una partida |
 |---|---|---|---|---|
-| Imágenes por segundo, cada diez segundos | 33,6 en los diez primeros, mientras prepara los sombreadores; después, de 58,5 a 60,0 | de 58,1 a 60,0 | 34,2 en los diez primeros, mientras prepara los sombreadores; después, de 57,8 a 60,0 | de 58,4 a 60,0 |
-| La imagen que más tardó | 530 ms al arrancar; pasados 20 segundos, 34 ms | 165 ms | 274 ms al arrancar; pasados 20 segundos, 44 ms | 171 ms |
-| Memoria, como mucho, de los 5 GB que da la consola | 1,5 GB | 1,7 GB | 1,5 GB | 1,7 GB |
+| Imágenes por segundo, cada diez segundos | 33,5 en los diez primeros, mientras prepara los sombreadores; después, de 58,5 a 60,0 | de 58,0 a 60,0 | 34,2 en los diez primeros, mientras prepara los sombreadores; después, de 57,8 a 60,0 | de 58,4 a 60,0 |
+| La imagen que más tardó | 732 ms al arrancar; pasados 20 segundos, 24 ms | 165 ms | 274 ms al arrancar; pasados 20 segundos, 44 ms | 171 ms |
+| Memoria, como mucho, de los 5 GB que da la consola | 1,5 GB | 1,6 GB | 1,5 GB | 1,7 GB |
 
 En las partidas jugaba la máquina con los cuatro personajes, en *Western Land*, minijuegos incluidos: más de cinco minutos seguidos en cada consola.
 
@@ -129,8 +129,8 @@ Tres archivos de texto en `LocalState`. Sin ellos, todo está como debe:
 doce se fueron en las descargas y los parches. El único paso que no se dio es el del certificado: se firmó con uno que ya había. El paquete que salió
 es el que se probó.
 
-**El paquete**, en una Xbox Series S. En una Xbox Series X todo esto se probó ese mismo día con el paquete de la versión 1.1.0, que lleva la v0.2.4;
-con la v0.2.8, un paquete anterior, hecho con estos mismos guiones, jugó allí varios turnos:
+**El paquete**, en una Xbox Series S y en una Xbox Series X. En la Series X, instalarlo en una consola sin el juego, la semilla y las páginas de los
+ajustes se probaron ese mismo día con el paquete de la versión 1.1.0, que lleva la v0.2.4:
 
 | Prueba | Detalle |
 |---|---|
@@ -138,8 +138,8 @@ con la v0.2.8, un paquete anterior, hecho con estos mismos guiones, jugó allí 
 | Con la semilla antes | Entró, y el paquete encima de ella |
 | Encima de otra versión | El paquete de la versión 1.1.0, con la v0.2.4, y este encima: la ROM, los ajustes y la partida se quedaron |
 | Una partida | Los cuatro personajes en **COM**, más de seis minutos seguidos, con sus minijuegos. `errores.txt` quedó vacío |
-| Guardar | Guardando en cada turno, el archivo cambió al acabar cada uno. Cerrado a mitad del turno 6 y abierto de nuevo, ofreció el turno 6 y siguió desde su principio |
-| Salir con el botón Xbox | Al volver a los diez minutos, siguió donde estaba. Al abrir otro juego, la consola lo cerró |
+| Guardar | Guardando en cada turno, el archivo cambió al acabar cada uno. Cerrado a mitad de un turno y abierto de nuevo, ofreció ese turno y siguió desde su principio |
+| Salir con el botón Xbox | Al volver a los diez minutos en la Series S, y al minuto en la Series X, siguió donde estaba. Al abrir otro juego, la consola lo cerró |
 | La primera página y los ajustes | **Exit** cierra el juego, **Controls** trae ahora también las teclas del teclado, y **Graphics** lo que la guía dice de ella |
 | Quitarlo | De la lista de la consola solo se fue este juego |
 

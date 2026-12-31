@@ -91,11 +91,11 @@ edge above the stage.
 
 Measured on 2026-12-30 at 1920×1080, with the 2X antialiasing it comes with:
 
-| | Series X, opening, with v0.2.4 | Series X, a party, with v0.2.4 | Series S, opening | Series S, a party |
+| | Series X, opening | Series X, a party | Series S, opening | Series S, a party |
 |---|---|---|---|---|
-| Frames per second, every ten seconds | 33.6 in the first ten, while it gets its shaders ready; after that, 58.5 to 60.0 | 58.1 to 60.0 | 34.2 in the first ten, while it gets its shaders ready; after that, 57.8 to 60.0 | 58.4 to 60.0 |
-| The frame that took the longest | 530 ms when starting; after 20 seconds, 34 ms | 165 ms | 274 ms when starting; after 20 seconds, 44 ms | 171 ms |
-| Memory, at most, of the 5 GB the console gives | 1.5 GB | 1.7 GB | 1.5 GB | 1.7 GB |
+| Frames per second, every ten seconds | 33.5 in the first ten, while it gets its shaders ready; after that, 58.5 to 60.0 | 58.0 to 60.0 | 34.2 in the first ten, while it gets its shaders ready; after that, 57.8 to 60.0 | 58.4 to 60.0 |
+| The frame that took the longest | 732 ms when starting; after 20 seconds, 24 ms | 165 ms | 274 ms when starting; after 20 seconds, 44 ms | 171 ms |
+| Memory, at most, of the 5 GB the console gives | 1.5 GB | 1.6 GB | 1.5 GB | 1.7 GB |
 
 In the parties the four players were the machine, on *Western Land*, minigames included: more than five minutes in a row on each console.
 
@@ -130,8 +130,8 @@ Three text files in `LocalState`. Without them, everything is the way it should 
 just under twelve went on the downloads and the patches. The only step not taken was the certificate's: it was signed with one we already had. The
 package that came out is the one that was tested.
 
-**The package**, on an Xbox Series S. On an Xbox Series X all this was tried that same day with the package of version 1.1.0, which has v0.2.4; with
-v0.2.8, an earlier package made with these same scripts went through several turns there:
+**The package**, on an Xbox Series S and on an Xbox Series X. On the Series X, installing it on a console without the game, the seed and the pages of the
+settings were tried that same day with the package of version 1.1.0, which has v0.2.4:
 
 | Test | Detail |
 |---|---|
@@ -139,8 +139,8 @@ v0.2.8, an earlier package made with these same scripts went through several tur
 | With the seed first | It went in, and the package on top of it |
 | On top of another version | The package of version 1.1.0, with v0.2.4, and this one on top: the ROM, the settings and the saved game stayed |
 | A party | The four players set to **COM**, more than six minutes in a row, with their minigames. `errores.txt` was left empty |
-| Saving | Saved after every turn, the file changed when each one ended. Closed halfway through turn 6 and opened again, it offered turn 6 and went on from its start |
-| Leaving with the Xbox button | Back after ten minutes, it went on where it was. When another game was opened, the console closed it |
+| Saving | Saved after every turn, the file changed when each one ended. Closed halfway through a turn and opened again, it offered that turn and went on from its start |
+| Leaving with the Xbox button | Back after ten minutes on the Series S, and after one on the Series X, it went on where it was. When another game was opened, the console closed it |
 | The first page and the settings | **Exit** closes the game, **Controls** now has the keyboard's keys too, and **Graphics** what the guide says of it |
 | Removing it | Only this game went from the console's list |
 

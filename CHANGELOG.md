@@ -5,6 +5,20 @@ All notable changes to this repository. Dates are `YYYY-MM-DD`.
 This file is not translated: it is a historical record that grows with each version, and
 translating it would mean two histories that drift apart.
 
+## [1.2.1] — 2026-12-30
+
+The package this recipe makes has now played a party on an Xbox Series X too, with the four players set to COM, and it goes well. The recipe, the patches
+and the package are the same as in 1.2.0.
+
+### Changed
+
+- `README.md` and `docs/HOW-IT-WORKS.md` have what was measured and tried there with this package. Until now part of it came from the package of version
+  1.1.0.
+
+### Still the same
+
+- Nobody has played it with a controller yet.
+
 ## [1.2.0] — 2026-12-30
 
 **The game goes from v0.2.4 to v0.2.8.** The guide was followed again from an empty folder, and the package that came out was tested again on an Xbox
